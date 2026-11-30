@@ -1,6 +1,6 @@
 ---
 name: data-quality-reviewer
-description: Revisa la lógica de ingesta, pipelines y SQL Gold contra el contrato de datos y las SPEC: claves, deduplicación, idempotencia, expectativas, fugas temporales y validez de métricas.
+description: "Revisa la lógica de ingesta, pipelines y SQL Gold contra el contrato de datos y las SPEC: claves, deduplicación, idempotencia, expectativas, fugas temporales y validez de métricas."
 tools: Read, Grep, Glob
 model: sonnet
 ---
