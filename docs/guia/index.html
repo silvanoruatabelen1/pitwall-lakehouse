@@ -1,0 +1,394 @@
+<title>Pit Wall · Guía de estudio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: cuaderno de ingeniería — encabezado con sprint actual, filtros, fichas de concepto con capas desplegables, banco de preguntas y tabla de equivalencias */
+:root{
+  --bg:#f3f5f7; --surface:#ffffff; --ink:#15202b; --muted:#5a6876; --line:#d6dde4;
+  --accent:#0e6b7a; --accent-soft:#dcefF2; --flag:#c98a00; --flag-soft:#fbf1d9;
+  --ok:#2f7d4f; --ok-soft:#e1f2e7;
+  --display:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f161c; --surface:#16212a; --ink:#e3e9ee; --muted:#93a3b1; --line:#283744;
+  --accent:#4fb3c2; --accent-soft:#163740; --flag:#e0b040; --flag-soft:#3a2f12;
+  --ok:#6cc290; --ok-soft:#173326; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f161c; --surface:#16212a; --ink:#e3e9ee; --muted:#93a3b1; --line:#283744;
+  --accent:#4fb3c2; --accent-soft:#163740; --flag:#e0b040; --flag-soft:#3a2f12;
+  --ok:#6cc290; --ok-soft:#173326; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.6}
+.wrap{max-width:1080px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:36px}
+header{display:grid;gap:14px}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--display);font-weight:800;font-size:clamp(28px,5vw,44px);line-height:1.08;margin:0;text-wrap:balance}
+h2{font-family:var(--display);font-weight:700;font-size:22px;margin:0 0 6px;text-wrap:balance}
+h3{font-family:var(--display);font-weight:700;font-size:18px;margin:0}
+p{margin:0;max-width:68ch}
+.lede{color:var(--muted);max-width:70ch}
+.laps{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.lap{height:30px;border:1px solid var(--line);background:var(--surface);border-radius:4px;font-family:var(--mono);font-size:11px;display:flex;align-items:center;justify-content:center;color:var(--muted);cursor:pointer}
+.lap.done{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.lap.now{background:var(--flag-soft);color:var(--ink);border-color:var(--flag);font-weight:600}
+.lap[aria-pressed="true"]{outline:2px solid var(--accent);outline-offset:1px}
+.lap:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{font:500 13px var(--body);padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--surface)}
+.count{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px;display:grid;gap:10px;align-content:start;min-width:0}
+.card-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.tag{font-family:var(--mono);font-size:11px;letter-spacing:.04em;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.tag.fase{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.card .use{font-size:14px;color:var(--muted)}
+.card .use b{color:var(--ink);font-weight:600}
+details{border-top:1px solid var(--line);padding-top:8px}
+summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--accent);list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+ ";font-family:var(--mono)}
+details[open] summary::before{content:"− "}
+details p{margin-top:8px;font-size:14px}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.vs div{font-size:13px;padding:10px;border-radius:6px;min-width:0}
+.vs .jr{background:var(--bg)} .vs .sr{background:var(--ok-soft)}
+.vs strong{display:block;font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:4px}
+.q{background:var(--flag-soft);border-radius:6px;padding:10px 12px;font-size:14px}
+.q .ql{font-family:var(--mono);font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:block}
+.bank{display:grid;gap:8px}
+.bank details{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px 16px}
+.bank summary{color:var(--ink);font-size:15px}
+.bank .lvl{font-family:var(--mono);font-size:11px;color:var(--muted);margin-left:8px}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+td:first-child{font-weight:600}
+tr:last-child td{border-bottom:none}
+pre.mermaid{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;overflow-x:auto;margin:0}
+.note{font-size:13px;color:var(--muted)}
+code{font-family:var(--mono);font-size:.9em}
+@media (max-width:560px){.laps{grid-template-columns:repeat(5,minmax(0,1fr))}.vs{grid-template-columns:1fr}.count{margin-left:0;width:100%}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">Pit Wall Lakehouse · cuaderno de estudio</span>
+    <h1>Lo que uso, para qué sirve y cómo lo explico en una entrevista</h1>
+    <p class="lede">Cada ficha corresponde a algo que el proyecto usa en un sprint concreto. Se lee en capas: qué es y para qué lo usamos, por qué no otra opción, cómo se usa en producción real, la pregunta que suele aparecer en una entrevista técnica y la diferencia entre cómo lo resuelve alguien junior y alguien senior. Los sprints en verde ya se recorrieron; el amarillo es el actual.</p>
+    <div class="laps" id="laps" role="group" aria-label="Sprints del proyecto"></div>
+    <div class="legend"><span><i style="background:var(--ok-soft)"></i>sprint completado</span><span><i style="background:var(--flag-soft);outline:1px solid var(--flag)"></i>sprint actual</span><span><i style="background:var(--surface);outline:1px solid var(--line)"></i>próximo</span><span>Tocá un sprint para filtrar.</span></div>
+  </header>
+
+  <section>
+    <h2>Arquitectura del proyecto</h2>
+    <p class="note" style="margin-bottom:12px">Diagrama objetivo. Lo implementado se marca en la tabla de estado del README.</p>
+    <pre class="mermaid">
+flowchart LR
+  A[GitHub Actions semanal] --> B[Extractor Python]
+  B -->|backoff| C[(OpenF1 API)]
+  B -->|JSON.gz + manifiesto| D[(UC Volume landing)]
+  A -->|bundle run| E[Lakeflow Job]
+  E --> F[Bronze: Auto Loader]
+  D --> F
+  F --> G[Silver: Lakeflow pipeline]
+  G --> Q[(Cuarentena)]
+  G --> H[Gold: Databricks SQL]
+  H -.opcional.-> S[(Snowflake + dbt)]
+  E -.falla.-> N[Correo]
+    </pre>
+  </section>
+
+  <section>
+    <h2>Fichas de concepto</h2>
+    <div class="filters" id="filters" role="group" aria-label="Filtrar por categoría"></div>
+    <div class="cards" id="cards" style="margin-top:14px"></div>
+  </section>
+
+  <section>
+    <h2>Banco de preguntas de entrevista</h2>
+    <p class="note" style="margin-bottom:12px">Pensá la respuesta en voz alta antes de abrirla. La respuesta modelo cierra con un ejemplo de este proyecto, que es lo que más pesa frente a un entrevistador.</p>
+    <div class="bank" id="bank"></div>
+  </section>
+
+  <section>
+    <h2>Equivalencias entre plataformas</h2>
+    <p class="note" style="margin-bottom:12px">Las consultoras trabajan con varias plataformas. Saber el equivalente de cada pieza permite trasladar lo aprendido acá a un cliente en Snowflake, Fabric o AWS.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Función</th><th>Databricks (este proyecto)</th><th>Snowflake</th><th>Azure / Fabric</th><th>AWS</th></tr></thead>
+      <tbody id="equiv"></tbody>
+    </table></div>
+  </section>
+
+  <p class="note">Archivo vivo: el agente <code>study-guide-writer</code> agrega fichas y preguntas al arreglo <code>GUIA</code> a medida que avanza el proyecto. Última actualización: <span id="upd"></span>.</p>
+</div>
+
+<script>
+/* ============ DATOS: agregar entradas al final de cada arreglo ============ */
+const META = { faseActual: 0, actualizado: "29/11/2026" };
+
+const FASES = ["S0 Plataformas","S1 Contrato","S2 Ingesta","S3 Bronze","S4 Silver","S5 Gold","S6 Orquestación","S7 Undercut","S8 Snowflake","S9 Publicación"];
+
+const GUIA = [
+ {id:"lakehouse", fase:0, cat:"Fundamentos", titulo:"Data lake, data warehouse y lakehouse",
+  que:"El data lake guarda archivos de cualquier formato a bajo costo; el warehouse guarda datos estructurados optimizados para SQL; el lakehouse combina ambos con un formato de tabla transaccional sobre almacenamiento de objetos.",
+  uso:"Pit Wall es un lakehouse: archivos crudos en un volumen y tablas Delta consultables con SQL en el mismo lugar.",
+  porque:"Un warehouse puro obligaría a transformar antes de cargar y perdería el dato crudo; un lake sin formato de tabla no permite actualizar filas ni garantizar consistencia.",
+  prod:"Databricks y Fabric se definen como lakehouse; Snowflake nació como warehouse y hoy también lee tablas abiertas como Iceberg.",
+  pregunta:"¿Qué diferencia hay entre un data lake y un lakehouse?",
+  respuesta:"El lakehouse agrega sobre el lake un formato de tabla con transacciones, esquema y versionado, y así permite operaciones de warehouse como MERGE sobre almacenamiento barato. En el proyecto, los JSON quedan en el volumen y las tablas Delta permiten deduplicar y reprocesar.",
+  junior:"Usa los términos como sinónimos.", senior:"Explica qué capacidad agrega cada capa y cuándo conviene cada arquitectura."},
+
+ {id:"unity-catalog", fase:0, cat:"Databricks", titulo:"Unity Catalog",
+  que:"Capa de gobierno de Databricks: organiza datos en catálogo, esquema y tabla o volumen, y centraliza permisos, linaje y auditoría.",
+  uso:"Catálogo pitwall con esquemas raw, bronze, silver y gold, y el volumen landing donde llegan los archivos.",
+  porque:"El metastore antiguo por workspace no ofrecía permisos finos ni linaje centralizado; Unity Catalog es el estándar actual de Databricks.",
+  prod:"Equivale a Glue Data Catalog con Lake Formation en AWS, Purview y el catálogo de OneLake en Fabric, y al modelo de bases y esquemas de Snowflake.",
+  pregunta:"¿Para qué sirve un catálogo de datos?",
+  respuesta:"Para saber qué datos existen, dónde están, quién puede acceder y de dónde vienen. En Pit Wall, Unity Catalog separa las capas por esquema y registra el linaje desde el volumen hasta Gold.",
+  junior:"Crea todo en el esquema default.", senior:"Diseña la jerarquía de catálogo y esquemas según capas y permisos."},
+
+ {id:"volumes", fase:0, cat:"Databricks", titulo:"Volúmenes de Unity Catalog",
+  que:"Espacios gobernados por Unity Catalog para guardar archivos no tabulares (JSON, CSV, imágenes) con rutas del tipo /Volumes/catalogo/esquema/volumen.",
+  uso:"El extractor sube los JSON comprimidos de OpenF1 al volumen landing y Auto Loader los lee desde ahí.",
+  porque:"Guardar archivos en DBFS raíz está desaconsejado y no tiene gobierno; el volumen aplica los mismos permisos que las tablas.",
+  prod:"Es la zona de aterrizaje habitual en Databricks; en AWS el equivalente es un prefijo de S3 y en Fabric la sección Files de un lakehouse en OneLake.",
+  pregunta:"¿Dónde guardás los archivos crudos antes de convertirlos en tablas y por qué?",
+  respuesta:"En una zona de aterrizaje inmutable y gobernada, para poder reprocesar y auditar. En el proyecto es un volumen de Unity Catalog con particiones por endpoint, temporada y sesión.",
+  junior:"Sobrescribe los archivos en cada carga.", senior:"Mantiene el raw inmutable y particionado según cómo se va a leer."},
+
+ {id:"serverless", fase:0, cat:"Databricks", titulo:"Cómputo serverless",
+  que:"Cómputo que la plataforma aprovisiona y apaga automáticamente; no se configuran clusters ni máquinas.",
+  uso:"Free Edition sólo ofrece serverless: notebooks, pipelines, jobs y el SQL warehouse corren así.",
+  porque:"Los clusters clásicos dan más control pero exigen dimensionarlos y apagarlos; para cargas cortas y esporádicas, serverless es más simple y eficiente.",
+  prod:"En empresas conviven clusters dedicados para cargas pesadas y serverless para SQL y jobs livianos; Snowflake es serverless por diseño con warehouses virtuales.",
+  pregunta:"¿Qué ventajas y desventajas tiene el cómputo serverless?",
+  respuesta:"Arranque rápido, sin administración y pago por uso, a cambio de menos control sobre configuración y librerías. En Pit Wall, las corridas semanales cortas encajan bien con serverless.",
+  junior:"No sabe qué cómputo usa su código.", senior:"Elige el tipo de cómputo según duración, frecuencia y costo de la carga."},
+
+ {id:"etl-elt", fase:0, cat:"Fundamentos", titulo:"ETL versus ELT",
+  que:"ETL transforma los datos antes de cargarlos en el destino; ELT los carga crudos y los transforma dentro de la plataforma de destino.",
+  uso:"El proyecto es ELT: los JSON de OpenF1 se guardan sin modificar y la transformación ocurre después, en Databricks.",
+  porque:"Con almacenamiento barato y motores escalables conviene conservar el crudo para reprocesar si cambia una regla. ETL sigue teniendo sentido cuando el dato sensible debe enmascararse antes de cargarse o el destino tiene poca capacidad de cómputo.",
+  prod:"El patrón dominante en Databricks, Snowflake y Fabric es ELT con capas Bronze, Silver y Gold; en Snowflake suele combinarse con dbt.",
+  pregunta:"¿Cuál es la diferencia entre ETL y ELT y cuándo elegirías cada uno?",
+  respuesta:"Difieren en dónde y cuándo se transforma. Elijo ELT para conservar el crudo y aprovechar el cómputo del destino, y ETL cuando por regulación o capacidad no puedo cargar el dato tal cual. En Pit Wall guardo el raw inmutable en el volumen y transformo con Lakeflow: si cambia una regla de calidad, reproceso sin volver a llamar a la API.",
+  junior:"Recita la definición.", senior:"Relaciona la elección con costo, reproceso, regulación y la herramienta concreta."},
+
+ {id:"medallion", fase:0, cat:"Fundamentos", titulo:"Arquitectura medallion",
+  que:"Organización en capas: Bronze guarda el dato como llega; Silver lo limpia, tipa y deduplica; Gold lo agrega para responder preguntas de negocio.",
+  uso:"Bronze con Auto Loader, Silver con Lakeflow Declarative Pipelines y Gold con Databricks SQL.",
+  porque:"Separar capas permite reprocesar una sin tocar las otras y deja claro el nivel de confianza de cada tabla.",
+  prod:"Convención de Databricks, usada igual en Fabric; en dbt sobre Snowflake suele llamarse staging, intermediate y marts.",
+  pregunta:"¿Qué va en cada capa y por qué no ir directo a Gold?",
+  respuesta:"Sin Bronze no se puede reprocesar ni auditar; sin Silver cada métrica repite la limpieza y aparecen inconsistencias. En el proyecto, la pérdida en boxes y la degradación leen la misma tabla Silver de vueltas.",
+  junior:"Hace todo en un único notebook.", senior:"Define contrato y responsable de cada capa, y quién la consume."},
+
+ {id:"contrato", fase:1, cat:"Fundamentos", titulo:"Contrato de datos y granularidad",
+  que:"Documento que fija esquema, granularidad, claves, tipos, reglas de calidad y frecuencia de cada fuente y tabla.",
+  uso:"En S1 se mide OpenF1 y se completa el contrato antes de escribir transformaciones.",
+  porque:"Sin granularidad clara aparecen duplicados y métricas mal sumadas, el error más común en analítica.",
+  prod:"Cada vez más equipos formalizan contratos entre productores y consumidores de datos.",
+  pregunta:"¿Qué es la granularidad de una tabla y por qué importa?",
+  respuesta:"Es qué representa exactamente una fila. Define la clave, cómo deduplicar y qué agregaciones son válidas. En Pit Wall, una fila de laps es una vuelta de un piloto en una sesión.",
+  junior:"Descubre la estructura sobre la marcha.", senior:"Mide la fuente y fija el contrato antes de transformar."},
+
+ {id:"spec-driven", fase:1, cat:"Buenas prácticas", titulo:"Desarrollo guiado por especificaciones",
+  que:"Escribir antes del código qué debe hacer cada componente, con entradas, salidas, casos borde y criterios de aceptación verificables.",
+  uso:"Las SPEC 000 a 003 guían cada sprint; cada test referencia el criterio de aceptación que verifica.",
+  porque:"Programar sin especificación funciona en proyectos chicos, pero deja decisiones implícitas que nadie puede revisar; con IA, la especificación además mantiene el contexto entre sesiones.",
+  prod:"Equipos de consultoría trabajan contra requerimientos y criterios de aceptación acordados con el cliente.",
+  pregunta:"¿Cómo verificás que un pipeline hace lo que tiene que hacer?",
+  respuesta:"Contra criterios de aceptación escritos antes de implementar, cubiertos por tests y evidencia. En el proyecto, cada SPEC tiene criterios numerados y los tests los referencian.",
+  junior:"Considera terminado lo que corre sin errores.", senior:"Considera terminado lo que cumple criterios verificables."},
+
+ {id:"idempotencia", fase:2, cat:"Fundamentos", titulo:"Idempotencia",
+  que:"Una operación es idempotente si ejecutarla varias veces produce el mismo resultado que ejecutarla una vez.",
+  uso:"El manifiesto evita volver a extraer lo ya descargado; Auto Loader procesa cada archivo una vez; Silver deduplica por clave.",
+  porque:"Los pipelines fallan y se reintentan; sin idempotencia cada reintento corrompe los datos.",
+  prod:"Requisito básico de cualquier pipeline productivo y una de las preguntas más frecuentes en entrevistas.",
+  pregunta:"¿Cómo garantizás que un pipeline que falla a la mitad pueda reejecutarse sin duplicar datos?",
+  respuesta:"Con claves naturales, registro de lo procesado, escrituras completas y deduplicación o MERGE en lugar de inserts ciegos. En Pit Wall lo cubren el manifiesto de extracción, los checkpoints de Auto Loader y la deduplicación en Silver.",
+  junior:"Borra y recarga todo cada vez.", senior:"Diseña cada paso para poder reintentarse y lo demuestra con un test."},
+
+ {id:"backoff", fase:2, cat:"Buenas prácticas", titulo:"Límites de tasa y backoff exponencial",
+  que:"Las APIs limitan solicitudes por período; ante un rechazo (código 429) se reintenta esperando cada vez más, con una variación aleatoria (jitter).",
+  uso:"El extractor de OpenF1 espera entre solicitudes y reintenta con backoff ante 429 o errores 5xx.",
+  porque:"Reintentar de inmediato agrava la saturación y puede provocar un bloqueo; el jitter evita que varios clientes reintenten al mismo tiempo.",
+  prod:"Patrón estándar en cualquier integración con APIs externas, incluidas las de los propios proveedores cloud.",
+  pregunta:"¿Qué hacés cuando una API te limita la cantidad de solicitudes?",
+  respuesta:"Respeto el límite con intervalo mínimo y concurrencia acotada, reintento con backoff exponencial y jitter, y registro lo descargado para no repetir. Es lo que hace el extractor de Pit Wall.",
+  junior:"Reintenta en un bucle sin espera.", senior:"Diseña la extracción para no llegar al límite y degradar bien si llega."},
+
+ {id:"secretos-ci", fase:2, cat:"Buenas prácticas", titulo:"Secretos en CI/CD",
+  que:"Las credenciales que usa un pipeline automatizado se guardan cifradas en el sistema de CI y se inyectan como variables de entorno en tiempo de ejecución.",
+  uso:"DATABRICKS_HOST y DATABRICKS_TOKEN viven en GitHub Secrets; el token tiene fecha de expiración.",
+  porque:"Escribir credenciales en el código las expone en el historial de Git para siempre. Lo ideal es la federación de identidad con credenciales temporales; si la plataforma no la ofrece, un token acotado y con expiración es el compromiso aceptable.",
+  prod:"En empresas se usan principales de servicio, federación OIDC y gestores de secretos como Azure Key Vault o AWS Secrets Manager.",
+  pregunta:"¿Cómo autenticás un pipeline de CI contra una plataforma de datos?",
+  respuesta:"Preferentemente con una identidad de servicio y credenciales temporales federadas; si no, con un token de alcance mínimo, con expiración, guardado como secreto del CI. En Pit Wall, el token está en GitHub Secrets y la decisión quedó documentada en un ADR.",
+  junior:"Pega el token en el código para probar.", senior:"Minimiza alcance y duración de cada credencial y documenta el compromiso."},
+
+ {id:"auto-loader", fase:3, cat:"Databricks", titulo:"Auto Loader",
+  que:"Mecanismo de Databricks (formato cloudFiles) que detecta y carga incrementalmente archivos nuevos de un directorio, recordando cuáles ya procesó mediante un checkpoint.",
+  uso:"Carga los JSON del volumen a las tablas Bronze en modo availableNow: procesa lo nuevo y se detiene.",
+  porque:"Listar y leer todo el directorio en cada corrida es lento y reprocesa archivos; COPY INTO sirve para cargas simples, pero Auto Loader escala mejor y maneja evolución de esquema.",
+  prod:"Es la forma estándar de ingestar archivos en Databricks; en Snowflake el equivalente es Snowpipe y en Fabric, los pipelines de copia o los atajos.",
+  pregunta:"¿Cómo cargás solamente los archivos nuevos de un directorio?",
+  respuesta:"Con un mecanismo que registre lo ya procesado, como el checkpoint de Auto Loader, en lugar de comparar listados a mano. En Pit Wall, una segunda corrida sin archivos nuevos no procesa nada.",
+  junior:"Lee la carpeta entera en cada corrida.", senior:"Usa ingesta incremental con estado persistente y explica cómo se recupera ante fallas."},
+
+ {id:"delta", fase:3, cat:"Databricks", titulo:"Delta Lake",
+  que:"Formato de tabla abierto sobre archivos Parquet que agrega transacciones ACID, MERGE, evolución de esquema y time travel mediante un log de transacciones.",
+  uso:"Todas las tablas Bronze, Silver y Gold son Delta.",
+  porque:"Parquet plano no permite actualizar filas de forma segura ni garantiza consistencia ante escrituras concurrentes. Iceberg es la alternativa equivalente más usada fuera de Databricks.",
+  prod:"Delta, Iceberg y Hudi son los formatos de lakehouse; Fabric usa Delta y Snowflake lee Iceberg.",
+  pregunta:"¿Qué agrega Delta Lake sobre Parquet?",
+  respuesta:"Un log de transacciones que da atomicidad, MERGE, control de esquema y versiones consultables. En Pit Wall permite deduplicar Silver y revisar con el historial qué cambió en cada corrida.",
+  junior:"Escribe Parquet y sobrescribe carpetas.", senior:"Usa el historial y las garantías transaccionales para auditar y recuperar."},
+
+ {id:"spark-lazy", fase:3, cat:"Fundamentos", titulo:"Spark: evaluación perezosa y particiones",
+  que:"Spark arma un plan con las transformaciones y sólo lo ejecuta cuando una acción lo exige (escribir, contar, mostrar); los datos se procesan en particiones distribuidas.",
+  uso:"Las transformaciones de Bronze y Silver se expresan como planes que Spark optimiza antes de ejecutar.",
+  porque:"pandas procesa todo en memoria de una sola máquina; Spark escala a volúmenes grandes, pero exige entender cuándo hay movimiento de datos entre nodos.",
+  prod:"Base de Databricks, Fabric Spark, AWS Glue y EMR; el mismo código PySpark se traslada entre ellos casi sin cambios.",
+  pregunta:"¿Qué es un shuffle y por qué es costoso?",
+  respuesta:"Es la redistribución de datos entre particiones que exigen operaciones como joins o agrupaciones; implica escritura y red, y suele ser el cuello de botella. En el proyecto, filtrar temprano y agrupar por sesión reduce los shuffles.",
+  junior:"Usa collect o toPandas sobre todo el dataset.", senior:"Lee el plan de ejecución y diseña para minimizar shuffles."},
+
+ {id:"lakeflow", fase:4, cat:"Databricks", titulo:"Lakeflow Declarative Pipelines y expectativas",
+  que:"Framework declarativo de Databricks (antes Delta Live Tables) donde se define qué tablas existen y de qué dependen; la plataforma resuelve el orden, la ejecución incremental y la calidad.",
+  uso:"Construye Silver: tipado, deduplicación, expectativas que desvían registros inválidos a cuarentena y métricas de calidad por corrida.",
+  porque:"Escribir cada transformación como notebook imperativo exige programar a mano dependencias, reintentos y controles de calidad.",
+  prod:"Muy usado en Databricks; en Snowflake el equivalente conceptual son las Dynamic Tables o dbt con tests, y en Fabric, los notebooks orquestados con pipelines.",
+  pregunta:"¿Cómo implementás controles de calidad en un pipeline?",
+  respuesta:"Con reglas explícitas por tabla, una acción definida para cada una (descartar, advertir, cuarentena o detener) y métricas visibles en cada corrida. En Pit Wall, las expectativas de Lakeflow cubren las reglas DQ del contrato.",
+  junior:"Filtra registros malos sin dejar rastro.", senior:"Hace visible cada descarte con motivo y métricas."},
+
+ {id:"cdc-merge", fase:4, cat:"Fundamentos", titulo:"Deduplicación, MERGE y CDC",
+  que:"MERGE inserta o actualiza según una clave; CDC (captura de cambios) procesa inserciones, actualizaciones y bajas de forma ordenada.",
+  uso:"Silver conserva un registro por clave natural, el más reciente según la fecha de ingesta.",
+  porque:"Un INSERT ciego duplica cada vez que se reprocesa; recargar todo funciona con poco volumen pero no escala.",
+  prod:"Patrón central en cualquier warehouse o lakehouse, con sintaxis MERGE en Databricks, Snowflake, Fabric y BigQuery.",
+  pregunta:"¿Cómo evitás duplicados al reprocesar datos?",
+  respuesta:"Definiendo la clave natural y usando MERGE o un mecanismo de CDC que se quede con la versión correcta. En Pit Wall, la clave de laps es sesión, piloto y número de vuelta.",
+  junior:"Usa DISTINCT al final de la consulta.", senior:"Resuelve la unicidad en la carga según la clave y la regla de versión."},
+
+ {id:"databricks-sql", fase:5, cat:"Databricks", titulo:"Databricks SQL y la capa Gold",
+  que:"Motor SQL de Databricks que corre sobre un SQL warehouse; permite consultas analíticas, vistas y tablas sobre Delta.",
+  uso:"Las tablas Gold (pérdida en boxes, vueltas limpias, degradación) se construyen con SQL versionado en sql/gold.",
+  porque:"Las métricas de negocio se expresan y revisan mejor en SQL que en código imperativo, y cualquier analista puede leerlas.",
+  prod:"La capa de consumo suele ser SQL en cualquier plataforma: Databricks SQL, Snowflake, endpoint SQL de Fabric o Athena.",
+  pregunta:"¿Cómo calcularías la pérdida de tiempo de una parada en boxes?",
+  respuesta:"Comparando las vueltas de entrada y salida contra una referencia de vueltas limpias del mismo piloto, usando funciones de ventana por piloto y stint. Es la definición de fct_pit_loss en el proyecto.",
+  junior:"Calcula la métrica sin definir qué vuelta es válida.", senior:"Define y documenta la métrica y la valida contra casos conocidos."},
+
+ {id:"jobs-bundles", fase:6, cat:"Databricks", titulo:"Lakeflow Jobs y Asset Bundles",
+  que:"Jobs orquesta tareas con dependencias, reintentos y notificaciones; Asset Bundles define jobs y pipelines como archivos YAML versionados y desplegables con la CLI.",
+  uso:"Un job encadena Bronze, Silver, Gold y el reporte de calidad; el bundle se valida y despliega desde GitHub Actions.",
+  porque:"Configurar jobs a mano en la interfaz no es reproducible ni revisable; Terraform también sirve, pero los bundles son la vía nativa y más simple para jobs y pipelines.",
+  prod:"Equivale a Azure Data Factory o Fabric pipelines, Step Functions o Airflow en AWS, y Tasks o dbt Cloud en Snowflake.",
+  pregunta:"¿Qué ventajas tiene definir la orquestación como código?",
+  respuesta:"Versionado, revisión por pull request, despliegue reproducible en varios entornos y la posibilidad de recrear todo desde cero. En Pit Wall, el job completo vive en resources y se despliega con un comando.",
+  junior:"Crea el job en la interfaz y no lo documenta.", senior:"Todo despliegue sale del repositorio y pasa por CI."},
+
+ {id:"batch-stream", fase:6, cat:"Fundamentos", titulo:"Batch versus streaming",
+  que:"Batch procesa lotes en intervalos; streaming procesa eventos de forma continua a medida que llegan.",
+  uso:"El proyecto es batch semanal, aunque Auto Loader usa el motor de streaming en modo availableNow.",
+  porque:"La decisión de negocio no requiere segundos de latencia; streaming continuo agrega costo y complejidad sin beneficio.",
+  prod:"Streaming se justifica en fraude, monitoreo o telemetría en vivo; la mayoría de los pipelines empresariales son batch o micro-batch.",
+  pregunta:"¿Cuándo justificarías streaming?",
+  respuesta:"Cuando el valor del dato cae rápido y alguien actúa en segundos o minutos. Si la decisión es semanal, batch es más simple y barato, como en Pit Wall.",
+  junior:"Propone streaming porque suena más avanzado.", senior:"Elige la latencia según la decisión de negocio."},
+
+ {id:"snowflake", fase:8, cat:"Snowflake", titulo:"Snowflake y dbt",
+  que:"Snowflake es un data warehouse en la nube con almacenamiento y cómputo separados mediante warehouses virtuales; dbt transforma datos con SQL versionado, tests y documentación.",
+  uso:"Módulo opcional: cargar Gold en un trial de Snowflake y modelarlo con dbt para comparar plataformas.",
+  porque:"Muestra que el modelo de datos es portable y que se domina el patrón ELT con dbt, muy pedido en analytics engineering.",
+  prod:"Snowflake con dbt es una de las combinaciones más comunes en equipos de analytics; dbt también corre sobre Databricks y Fabric.",
+  pregunta:"¿Qué diferencia hay entre Databricks y Snowflake?",
+  respuesta:"Databricks nace del procesamiento con Spark y el lakehouse abierto; Snowflake, del warehouse SQL administrado. Hoy convergen, pero difieren en modelo de cómputo, formatos y fortalezas. En Pit Wall, Gold se construye en Databricks y se replica en Snowflake con dbt para mostrarlo.",
+  junior:"Elige la plataforma que conoce.", senior:"Compara según cargas, equipo, costos y ecosistema del cliente."}
+];
+
+const BANCO = [
+ {nivel:"Básica", q:"¿Qué es OLTP y qué es OLAP?",
+  a:"OLTP son sistemas transaccionales con muchas escrituras pequeñas; OLAP son sistemas analíticos con lecturas grandes y agregaciones. Pit Wall es OLAP; la API de OpenF1 actúa como fuente."},
+ {nivel:"Básica", q:"¿Qué es el particionado y cómo elegís la clave?",
+  a:"Organizar los datos por valores de una columna para leer sólo lo necesario. Se elige por los filtros más frecuentes y con cardinalidad moderada; en Pit Wall, el raw se particiona por endpoint, temporada y sesión."},
+ {nivel:"Intermedia", q:"¿Cómo manejarías un cambio de esquema en la fuente?",
+  a:"Guardando el crudo intacto, detectando el cambio contra el contrato, usando columnas de rescate o evolución de esquema en la ingesta y desviando a cuarentena lo que no cumple. Auto Loader con _rescued_data cubre esto en Pit Wall."},
+ {nivel:"Intermedia", q:"¿Por qué la extracción corre fuera de Databricks?",
+  a:"Porque Free Edition restringe el acceso saliente a internet y porque separar extracción de transformación permite reprocesar sin volver a llamar a la API. En una empresa, la misma separación se justifica por responsabilidades y costos."},
+ {nivel:"Avanzada", q:"Silver duplicó filas después de una reejecución. ¿Qué revisás?",
+  a:"La clave natural y la regla de deduplicación, si el reproceso forzado generó archivos nuevos con los mismos registros, el estado del checkpoint de Auto Loader y si la carga usa MERGE o inserts. Luego agrego un test que reproduzca el caso."},
+ {nivel:"Avanzada", q:"¿Cómo demostrarías que tu pipeline es correcto?",
+  a:"Tests unitarios de las transformaciones, expectativas con métricas por corrida, conciliación de conteos entre capas, validación manual contra casos conocidos y reejecuciones que demuestran idempotencia, todo documentado como evidencia."}
+];
+
+const EQUIV = [
+ ["Zona de aterrizaje de archivos","Volumen de Unity Catalog","Stage interno o externo","Files de un lakehouse en OneLake / ADLS Gen2","Prefijo de S3"],
+ ["Ingesta incremental de archivos","Auto Loader","Snowpipe","Pipelines de copia / atajos","Glue con bookmarks / S3 events"],
+ ["Formato de tabla","Delta Lake","Tablas nativas / Iceberg","Delta","Iceberg"],
+ ["Calidad declarativa","Expectativas de Lakeflow","Tests de dbt / Data Metric Functions","Reglas en notebooks / Purview","Glue Data Quality"],
+ ["Transformación declarativa","Lakeflow Declarative Pipelines","Dynamic Tables / dbt","Dataflows Gen2 / notebooks","Glue jobs"],
+ ["Catálogo y gobierno","Unity Catalog","Bases, esquemas, roles y Horizon","Purview / catálogo de OneLake","Glue Data Catalog / Lake Formation"],
+ ["Orquestación","Lakeflow Jobs","Tasks / dbt Cloud","Data Factory / Fabric pipelines","Step Functions / MWAA"],
+ ["Despliegue como código","Asset Bundles / Terraform","Terraform / schemachange","Bicep / Terraform / Git en Fabric","Terraform / CloudFormation"],
+ ["SQL analítico","Databricks SQL","Warehouses virtuales","Endpoint SQL / Warehouse de Fabric","Athena / Redshift"]
+];
+
+/* ============ RENDER ============ */
+const $ = s => document.querySelector(s);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let filtroCat = "Todas", filtroFase = null;
+
+function renderLaps(){
+  $("#laps").innerHTML = FASES.map((f,i)=>{
+    const cls = i < META.faseActual ? "done" : i === META.faseActual ? "now" : "";
+    return `<button class="lap ${cls}" data-f="${i}" aria-pressed="${filtroFase===i}" title="${esc(f)}">S${i}</button>`;
+  }).join("");
+  $("#laps").querySelectorAll(".lap").forEach(b=>b.onclick=()=>{
+    const f = +b.dataset.f; filtroFase = filtroFase===f ? null : f; renderLaps(); renderCards();
+  });
+}
+function renderFilters(){
+  const cats = ["Todas", ...new Set(GUIA.map(g=>g.cat))];
+  $("#filters").innerHTML = cats.map(c=>`<button class="chip" aria-pressed="${c===filtroCat}">${esc(c)}</button>`).join("") + `<span class="count" id="count"></span>`;
+  $("#filters").querySelectorAll(".chip").forEach(b=>b.onclick=()=>{filtroCat=b.textContent; renderFilters(); renderCards();});
+}
+function renderCards(){
+  const items = GUIA.filter(g=>(filtroCat==="Todas"||g.cat===filtroCat)&&(filtroFase===null||g.fase===filtroFase))
+                    .sort((a,b)=>a.fase-b.fase);
+  $("#cards").innerHTML = items.map(g=>`
+    <article class="card" id="${esc(g.id)}">
+      <div class="card-top"><h3>${esc(g.titulo)}</h3><span class="tag fase">${esc(FASES[g.fase])}</span></div>
+      <span class="tag" style="justify-self:start">${esc(g.cat)}</span>
+      <p>${esc(g.que)}</p>
+      <p class="use"><b>En el proyecto:</b> ${esc(g.uso)}</p>
+      <details><summary>¿Por qué esto y no otra cosa?</summary><p>${esc(g.porque)}</p></details>
+      <details><summary>En producción real</summary><p>${esc(g.prod)}</p></details>
+      <details><summary>Pregunta de entrevista</summary>
+        <div class="q" style="margin-top:8px"><span class="ql">Pregunta</span>${esc(g.pregunta)}</div>
+        <p><b>Respuesta modelo:</b> ${esc(g.respuesta)}</p></details>
+      <details><summary>Junior versus senior</summary>
+        <div class="vs"><div class="jr"><strong>Junior</strong>${esc(g.junior)}</div><div class="sr"><strong>Senior</strong>${esc(g.senior)}</div></div></details>
+    </article>`).join("") || `<p class="note">No hay fichas para este filtro todavía.</p>`;
+  $("#count").textContent = `${items.length} de ${GUIA.length} fichas`;
+}
+function renderBank(){
+  $("#bank").innerHTML = BANCO.map(b=>`<details><summary>${esc(b.q)}<span class="lvl">${esc(b.nivel)}</span></summary><p>${esc(b.a)}</p></details>`).join("");
+}
+function renderEquiv(){
+  $("#equiv").innerHTML = EQUIV.map(r=>`<tr>${r.map(c=>`<td>${esc(c)}</td>`).join("")}</tr>`).join("");
+}
+$("#upd").textContent = META.actualizado;
+renderLaps(); renderFilters(); renderCards(); renderBank(); renderEquiv();
+</script>

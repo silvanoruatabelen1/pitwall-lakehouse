@@ -1,0 +1,20 @@
+[project]
+name = "pitwall-lakehouse"
+version = "0.1.0"
+description = "Lakehouse en Databricks con datos públicos de F1 (OpenF1)."
+requires-python = ">=3.11"
+dependencies = ["requests>=2.31"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.5"]
+spark = ["pyspark>=3.5", "chispa>=0.10"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

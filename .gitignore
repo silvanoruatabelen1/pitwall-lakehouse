@@ -1,0 +1,27 @@
+# Databricks
+.databricks/
+.databrickscfg
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Datos y secretos
+data/
+*.json.gz
+.env
+*.pem
+
+# Editor / SO
+.vscode/
+.idea/
+.DS_Store
+
+# Claude Code
+.claude/settings.local.json
