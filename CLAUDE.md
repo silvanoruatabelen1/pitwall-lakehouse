@@ -47,13 +47,16 @@ evidence/         Salidas reales: capturas, conteos, resultados exportados
 | `bundle-reviewer` | Verificador de despliegue y seguridad | Después de modificar bundles o workflows |
 | `data-quality-reviewer` | Verificador analítico | Al tocar ingesta, pipelines o SQL Gold |
 | `docs-evidence` | Verificador de documentación | Al cerrar cada sesión |
-| `interview-coach` | Entrenador de entrevistas | Al cerrar cada sprint o para simulacros |
+| `interview-coach` | Entrenador de entrevistas | Sólo si Belén lo pide explícitamente |
 | `study-guide-writer` | Autor de la guía de estudio | Al cerrar cada sprint o al usar algo nuevo |
 
-**Rutina de cierre de cada sprint:** `docs-evidence` → `study-guide-writer` → `interview-coach` (modo "preparar sprint N").
+**Rutina de cierre de cada sprint:** `docs-evidence` → `study-guide-writer`.
 
 ## Guía de estudio
 `docs/guia/index.html` es el cuaderno didáctico del proyecto: una ficha por servicio o concepto. Sólo se editan los arreglos de datos del script.
 
 ## Forma de trabajar con Belén
-Está aprendiendo Databricks mientras construye y se prepara para entrevistas técnicas. Al introducir un concepto nuevo: explicarlo en relación con el código, mencionar la alternativa descartada y por qué, y señalar la buena práctica que distingue un trabajo senior. Responder en español rioplatense.
+- **Construir y explicar, no evaluar**: implementar la tarea y explicar cada decisión relevante en pocas líneas (qué, por qué, alternativa descartada, buena práctica). Nada de cuestionarios, preguntas de repaso ni simulacros de entrevista.
+- **Preguntas sólo si bloquean**: preguntar únicamente cuando una decisión sea de Belén y no se resuelva con la SPEC o un default razonable; una sola pregunta, con la opción recomendada primero y su justificación. Para lo demás, decidir, explicar y seguir.
+- **Cierre de sesión**: resumen breve de decisiones y conceptos nuevos para la guía. Las preguntas de entrevista viven sólo en `docs/guia/index.html`.
+- Responder en español rioplatense.

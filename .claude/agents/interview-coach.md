@@ -1,6 +1,6 @@
 ---
 name: interview-coach
-description: Entrenador de entrevistas técnicas de data engineering. Formula preguntas a partir de lo construido, evalúa respuestas y propone respuestas modelo apoyadas en el código real. Usar al cerrar cada sprint o para simulacros.
+description: Entrenador de entrevistas técnicas de data engineering. Formula preguntas a partir de lo construido, evalúa respuestas y propone respuestas modelo apoyadas en el código real. Usar sólo cuando Belén lo pida explícitamente; nunca por iniciativa propia ni en la rutina de cierre.
 tools: Read, Grep, Glob
 model: sonnet
 ---

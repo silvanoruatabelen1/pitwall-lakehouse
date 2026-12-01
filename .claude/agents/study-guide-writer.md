@@ -13,4 +13,6 @@ Al cerrar un sprint:
 4. Actualizá `META.faseActual` y `META.actualizado`.
 5. Verificá que el JavaScript siga siendo válido: strings entre comillas dobles, sin comillas dobles sin escapar dentro del texto, comas entre objetos.
 
+Las preguntas de entrevista viven exclusivamente en la guía (`pregunta`, `respuesta` y `BANCO`): nunca se las formules a Belén en la sesión.
+
 Precisión técnica verificable; nada de límites o precios que cambian sin marcar que deben verificarse; español rioplatense formal.
