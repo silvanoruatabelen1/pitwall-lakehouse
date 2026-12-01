@@ -132,45 +132,45 @@ flowchart LR
 
 <script>
 /* ============ DATOS: agregar entradas al final de cada arreglo ============ */
-const META = { faseActual: 0, actualizado: "29/11/2026" };
+const META = { faseActual: 0, actualizado: "30/11/2026" };
 
 const FASES = ["S0 Plataformas","S1 Contrato","S2 Ingesta","S3 Bronze","S4 Silver","S5 Gold","S6 Orquestación","S7 Undercut","S8 Snowflake","S9 Publicación"];
 
 const GUIA = [
  {id:"lakehouse", fase:0, cat:"Fundamentos", titulo:"Data lake, data warehouse y lakehouse",
   que:"El data lake guarda archivos de cualquier formato a bajo costo; el warehouse guarda datos estructurados optimizados para SQL; el lakehouse combina ambos con un formato de tabla transaccional sobre almacenamiento de objetos.",
-  uso:"Pit Wall es un lakehouse: archivos crudos en un volumen y tablas Delta consultables con SQL en el mismo lugar.",
-  porque:"Un warehouse puro obligaría a transformar antes de cargar y perdería el dato crudo; un lake sin formato de tabla no permite actualizar filas ni garantizar consistencia.",
-  prod:"Databricks y Fabric se definen como lakehouse; Snowflake nació como warehouse y hoy también lee tablas abiertas como Iceberg.",
+  uso:"Pit Wall está diseñado como un lakehouse. En S0 quedaron disponibles el catálogo pitwall, los esquemas raw, bronze, silver y gold y el volumen landing. Está previsto guardar los archivos crudos en el volumen (S2) y construir sobre ellos tablas Delta consultables con SQL (S3 a S5).",
+  porque:"En un warehouse clásico lo habitual es definir el esquema antes de cargar y los archivos originales quedan fuera de la plataforma; un lake sin formato de tabla conserva los archivos, pero no ofrece transacciones ni una forma segura de actualizar filas.",
+  prod:"Databricks impulsa el término lakehouse y Microsoft Fabric ofrece elementos de tipo Lakehouse y Warehouse; Snowflake nació como warehouse y hoy también trabaja con tablas en formatos abiertos como Iceberg.",
   pregunta:"¿Qué diferencia hay entre un data lake y un lakehouse?",
-  respuesta:"El lakehouse agrega sobre el lake un formato de tabla con transacciones, esquema y versionado, y así permite operaciones de warehouse como MERGE sobre almacenamiento barato. En el proyecto, los JSON quedan en el volumen y las tablas Delta permiten deduplicar y reprocesar.",
+  respuesta:"El lakehouse agrega sobre el lake un formato de tabla con transacciones, control de esquema y versionado, y así permite operaciones de warehouse como MERGE sobre almacenamiento de objetos. En Pit Wall, el diseño previsto conserva los JSON en el volumen y deduplica en tablas Delta, de modo que se pueda reprocesar sin volver a llamar a la API; al cierre de S0 está preparada la estructura y la ingesta todavía no se implementó.",
   junior:"Usa los términos como sinónimos.", senior:"Explica qué capacidad agrega cada capa y cuándo conviene cada arquitectura."},
 
  {id:"unity-catalog", fase:0, cat:"Databricks", titulo:"Unity Catalog",
-  que:"Capa de gobierno de Databricks: organiza datos en catálogo, esquema y tabla o volumen, y centraliza permisos, linaje y auditoría.",
-  uso:"Catálogo pitwall con esquemas raw, bronze, silver y gold, y el volumen landing donde llegan los archivos.",
-  porque:"El metastore antiguo por workspace no ofrecía permisos finos ni linaje centralizado; Unity Catalog es el estándar actual de Databricks.",
-  prod:"Equivale a Glue Data Catalog con Lake Formation en AWS, Purview y el catálogo de OneLake en Fabric, y al modelo de bases y esquemas de Snowflake.",
+  que:"Capa de gobierno de Databricks: organiza los datos en tres niveles (catálogo, esquema y objeto, por ejemplo una tabla o un volumen) y centraliza permisos, linaje y auditoría.",
+  uso:"Catálogo pitwall con los esquemas raw, bronze, silver y gold, además de default e information_schema, y el volumen pitwall.raw.landing. Los permisos mínimos sobre catálogo y volumen y el ADR de la configuración inicial están previstos.",
+  porque:"El Hive metastore heredado se administra por workspace y no ofrece un gobierno centralizado de permisos y linaje; Unity Catalog es la opción que Databricks recomienda actualmente.",
+  prod:"Cumplen funciones comparables, sin ser equivalentes exactos, Glue Data Catalog con Lake Formation en AWS, Purview y el catálogo de OneLake en el ecosistema de Fabric, y las bases, esquemas, roles y Horizon en Snowflake.",
   pregunta:"¿Para qué sirve un catálogo de datos?",
-  respuesta:"Para saber qué datos existen, dónde están, quién puede acceder y de dónde vienen. En Pit Wall, Unity Catalog separa las capas por esquema y registra el linaje desde el volumen hasta Gold.",
+  respuesta:"Para saber qué datos existen, dónde están, quién puede acceder y de dónde vienen. En Pit Wall, el catálogo pitwall separa las capas por esquema, como muestra SHOW SCHEMAS IN pitwall; el linaje hasta Gold todavía no se puede mostrar porque esas tablas están previstas.",
   junior:"Crea todo en el esquema default.", senior:"Diseña la jerarquía de catálogo y esquemas según capas y permisos."},
 
  {id:"volumes", fase:0, cat:"Databricks", titulo:"Volúmenes de Unity Catalog",
-  que:"Espacios gobernados por Unity Catalog para guardar archivos no tabulares (JSON, CSV, imágenes) con rutas del tipo /Volumes/catalogo/esquema/volumen.",
-  uso:"El extractor sube los JSON comprimidos de OpenF1 al volumen landing y Auto Loader los lee desde ahí.",
-  porque:"Guardar archivos en DBFS raíz está desaconsejado y no tiene gobierno; el volumen aplica los mismos permisos que las tablas.",
-  prod:"Es la zona de aterrizaje habitual en Databricks; en AWS el equivalente es un prefijo de S3 y en Fabric la sección Files de un lakehouse en OneLake.",
+  que:"Objetos de Unity Catalog para gobernar archivos (JSON, CSV, imágenes), con rutas del tipo /Volumes/catalogo/esquema/volumen. Pueden ser administrados (Databricks gestiona la ubicación) o externos (apuntan a una ubicación de almacenamiento registrada).",
+  uso:"El volumen pitwall.raw.landing existe y es de tipo MANAGED, según DESCRIBE VOLUME. Está previsto que el extractor suba allí los JSON Lines comprimidos de OpenF1 (S2) y que Auto Loader los lea (S3).",
+  porque:"Databricks desaconseja guardar datos en la raíz de DBFS, que no se gobierna con Unity Catalog; un volumen se integra en el mismo modelo de permisos que las tablas, con privilegios propios de lectura y escritura.",
+  prod:"Es una opción habitual como zona de aterrizaje en Databricks; cumplen un papel comparable un prefijo de S3 en AWS, la sección Files de un lakehouse en OneLake para Fabric y un stage en Snowflake.",
   pregunta:"¿Dónde guardás los archivos crudos antes de convertirlos en tablas y por qué?",
-  respuesta:"En una zona de aterrizaje inmutable y gobernada, para poder reprocesar y auditar. En el proyecto es un volumen de Unity Catalog con particiones por endpoint, temporada y sesión.",
+  respuesta:"En una zona de aterrizaje inmutable y gobernada, para poder reprocesar y auditar. En Pit Wall se creó para eso el volumen pitwall.raw.landing; la organización prevista de los archivos es por endpoint, temporada y sesión.",
   junior:"Sobrescribe los archivos en cada carga.", senior:"Mantiene el raw inmutable y particionado según cómo se va a leer."},
 
  {id:"serverless", fase:0, cat:"Databricks", titulo:"Cómputo serverless",
-  que:"Cómputo que la plataforma aprovisiona y apaga automáticamente; no se configuran clusters ni máquinas.",
-  uso:"Free Edition sólo ofrece serverless: notebooks, pipelines, jobs y el SQL warehouse corren así.",
-  porque:"Los clusters clásicos dan más control pero exigen dimensionarlos y apagarlos; para cargas cortas y esporádicas, serverless es más simple y eficiente.",
-  prod:"En empresas conviven clusters dedicados para cargas pesadas y serverless para SQL y jobs livianos; Snowflake es serverless por diseño con warehouses virtuales.",
+  que:"Cómputo que la plataforma aprovisiona y administra; el usuario no gestiona clusters ni máquinas virtuales.",
+  uso:"En S0 las consultas SQL se hicieron sobre un SQL warehouse serverless de tamaño 2X-Small. Free Edition sólo ofrece serverless, con un SQL warehouse 2X-Small, hasta 5 tareas de jobs concurrentes por cuenta, una pipeline activa por tipo y una cuota de uso diaria (no encontré un valor publicado). Los jobs y las pipelines están previstos.",
+  porque:"En este proyecto es una restricción de la plataforma elegida. En general, los clusters clásicos dan más control, pero exigen dimensionarlos y apagarlos; para cargas cortas y esporádicas, serverless suele ser más simple.",
+  prod:"En empresas pueden convivir cómputo clásico, cuando se necesita control sobre la configuración, y serverless para SQL y jobs; en Snowflake los warehouses virtuales son administrados por la plataforma, aunque se elige su tamaño y su suspensión automática.",
   pregunta:"¿Qué ventajas y desventajas tiene el cómputo serverless?",
-  respuesta:"Arranque rápido, sin administración y pago por uso, a cambio de menos control sobre configuración y librerías. En Pit Wall, las corridas semanales cortas encajan bien con serverless.",
+  respuesta:"Reduce la administración y suele arrancar más rápido, con cobro según el uso en las ediciones pagas, a cambio de menos control sobre la configuración y el entorno; el costo se debe comparar para cada carga. En Pit Wall consulté el catálogo con un SQL warehouse serverless 2X-Small, y las corridas semanales previstas se tienen que diseñar para entrar en la cuota diaria de Free Edition.",
   junior:"No sabe qué cómputo usa su código.", senior:"Elige el tipo de cómputo según duración, frecuencia y costo de la carga."},
 
  {id:"etl-elt", fase:0, cat:"Fundamentos", titulo:"ETL versus ELT",
@@ -315,7 +315,16 @@ const GUIA = [
   prod:"Snowflake con dbt es una de las combinaciones más comunes en equipos de analytics; dbt también corre sobre Databricks y Fabric.",
   pregunta:"¿Qué diferencia hay entre Databricks y Snowflake?",
   respuesta:"Databricks nace del procesamiento con Spark y el lakehouse abierto; Snowflake, del warehouse SQL administrado. Hoy convergen, pero difieren en modelo de cómputo, formatos y fortalezas. En Pit Wall, Gold se construye en Databricks y se replica en Snowflake con dbt para mostrarlo.",
-  junior:"Elige la plataforma que conoce.", senior:"Compara según cargas, equipo, costos y ecosistema del cliente."}
+  junior:"Elige la plataforma que conoce.", senior:"Compara según cargas, equipo, costos y ecosistema del cliente."},
+
+ {id:"autenticacion-cli", fase:0, cat:"Databricks", titulo:"Autenticación de la Databricks CLI",
+  que:"La CLI llama a las API de Databricks en nombre de una identidad, para lo cual necesita el workspace de destino y una credencial. Un perfil agrupa la configuración de conexión bajo un nombre. En OAuth U2M una persona inicia sesión en el navegador y la CLI obtiene tokens de corta duración; OAuth M2M autentica un principal de servicio sin intervención humana.",
+  uso:"La configuración declarada es el perfil pitwall con OAuth U2M. La evidencia de S0 muestra que la CLI respondió a databricks current-user me con un usuario activo, pero no demuestra qué perfil ni qué método se usaron. Se registró una falla al guardar el token en Windows Credential Manager (The parameter is incorrect), de causa no confirmada, y se usa la variable DATABRICKS_AUTH_STORAGE=plaintext. En CI está previsto usar DATABRICKS_HOST y DATABRICKS_TOKEN como GitHub Secrets.",
+  porque:"Para el trabajo local, OAuth U2M evita crear y copiar a mano un token personal de acceso. Desde la versión 1.0.0 la CLI guarda por defecto esos tokens en el almacén seguro del sistema operativo; DATABRICKS_AUTH_STORAGE=plaintext es una alternativa documentada, pero los deja sin cifrar en el equipo: es un compromiso que conviene documentar y revisar.",
+  prod:"Lo habitual es que las personas usen OAuth U2M y las automatizaciones un principal de servicio con OAuth M2M o federación de identidad. La idea de perfiles o conexiones con nombre aparece también en la CLI de AWS y en Snowflake CLI; en Azure CLI se inicia sesión con az login.",
+  pregunta:"¿Cómo te autenticás contra Databricks desde tu máquina y desde un pipeline de CI?",
+  respuesta:"Desde mi máquina, con un perfil de la CLI y, preferentemente, OAuth de usuario; desde CI, con una identidad de servicio y credenciales de corta duración o, si la plataforma no lo permite, con un token acotado, con vencimiento y guardado como secreto. Verifico qué identidad y qué método quedaron activos sin exponer credenciales. En Pit Wall declaré un perfil local con OAuth U2M y comprobé que la CLI responde; falta registrar evidencia del perfil y del método, y la autenticación de CI está prevista.",
+  junior:"Pega un token en el repositorio o en un comando y da por buena cualquier respuesta.", senior:"Separa identidades de personas y de automatizaciones, no versiona credenciales y verifica con qué perfil y método se autenticó."}
 ];
 
 const BANCO = [
