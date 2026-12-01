@@ -132,7 +132,7 @@ flowchart LR
 
 <script>
 /* ============ DATOS: agregar entradas al final de cada arreglo ============ */
-const META = { faseActual: 0, actualizado: "30/11/2026" };
+const META = { faseActual: 1, actualizado: "01/12/2026" };
 
 const FASES = ["S0 Plataformas","S1 Contrato","S2 Ingesta","S3 Bronze","S4 Silver","S5 Gold","S6 Orquestación","S7 Undercut","S8 Snowflake","S9 Publicación"];
 
@@ -192,13 +192,13 @@ const GUIA = [
   junior:"Hace todo en un único notebook.", senior:"Define contrato y responsable de cada capa, y quién la consume."},
 
  {id:"contrato", fase:1, cat:"Fundamentos", titulo:"Contrato de datos y granularidad",
-  que:"Documento que fija esquema, granularidad, claves, tipos, reglas de calidad y frecuencia de cada fuente y tabla.",
-  uso:"En S1 se mide OpenF1 y se completa el contrato antes de escribir transformaciones.",
-  porque:"Sin granularidad clara aparecen duplicados y métricas mal sumadas, el error más común en analítica.",
-  prod:"Cada vez más equipos formalizan contratos entre productores y consumidores de datos.",
+  que:"Acuerdo documentado sobre lo que entrega una fuente o una tabla: campos, tipos, granularidad (qué representa una fila), claves, reglas de calidad y condiciones de uso. Puede ser un documento o una especificación que se valida automáticamente.",
+  uso:"docs/data_contract.md está en versión 0.1, estado borrador. Describe ocho endpoints de OpenF1 con granularidad, clave natural, duplicados, tipos y porcentaje de nulos, medidos sobre las cuatro temporadas para meetings y sessions y sobre una muestra de 10 sesiones para el resto. Distingue lo medido de lo documentado por la fuente y de lo no determinado. Los hallazgos H1 a H14 son propuestas de cambio a las especificaciones, no implementadas ni aprobadas; las reglas DQ-07 en adelante también son propuestas.",
+  porque:"Descubrir la estructura mientras se escriben las transformaciones deja supuestos ocultos en el código. Copiar la documentación de la fuente tampoco alcanza: no informa nulos, duplicados ni casos faltantes en los datos que efectivamente llegan. El contrato de este proyecto todavía no se hace cumplir automáticamente.",
+  prod:"Se acuerda entre quien produce y quien consume el dato, se versiona y, cuando es posible, se valida en el pipeline. Por ejemplo, con expectativas y restricciones en Databricks, con tests o model contracts de dbt sobre Snowflake u otras plataformas, o con reglas de Glue Data Quality en AWS.",
   pregunta:"¿Qué es la granularidad de una tabla y por qué importa?",
-  respuesta:"Es qué representa exactamente una fila. Define la clave, cómo deduplicar y qué agregaciones son válidas. En Pit Wall, una fila de laps es una vuelta de un piloto en una sesión.",
-  junior:"Descubre la estructura sobre la marcha.", senior:"Mide la fuente y fija el contrato antes de transformar."},
+  respuesta:"Es qué representa exactamente una fila. Condiciona la clave, la deduplicación y las agregaciones válidas, y se debe contrastar con los datos porque el nombre de la tabla puede engañar. En Pit Wall, el contrato define laps como una vuelta registrada de un piloto en una sesión, que puede no estar completada: en la muestra, 50 pares de piloto y sesión difieren del número de vueltas de session_result. Precisar así la granularidad en SPEC-003 es todavía una propuesta (H11).",
+  junior:"Da por cierta la documentación y descubre la estructura sobre la marcha.", senior:"Mide la fuente, declara el alcance de la medición y versiona el contrato junto con los cambios que propone."},
 
  {id:"spec-driven", fase:1, cat:"Buenas prácticas", titulo:"Desarrollo guiado por especificaciones",
   que:"Escribir antes del código qué debe hacer cada componente, con entradas, salidas, casos borde y criterios de aceptación verificables.",
@@ -218,22 +218,22 @@ const GUIA = [
   respuesta:"Con claves naturales, registro de lo procesado, escrituras completas y deduplicación o MERGE en lugar de inserts ciegos. En Pit Wall lo cubren el manifiesto de extracción, los checkpoints de Auto Loader y la deduplicación en Silver.",
   junior:"Borra y recarga todo cada vez.", senior:"Diseña cada paso para poder reintentarse y lo demuestra con un test."},
 
- {id:"backoff", fase:2, cat:"Buenas prácticas", titulo:"Límites de tasa y backoff exponencial",
-  que:"Las APIs limitan solicitudes por período; ante un rechazo (código 429) se reintenta esperando cada vez más, con una variación aleatoria (jitter).",
-  uso:"El extractor de OpenF1 espera entre solicitudes y reintenta con backoff ante 429 o errores 5xx.",
-  porque:"Reintentar de inmediato agrava la saturación y puede provocar un bloqueo; el jitter evita que varios clientes reintenten al mismo tiempo.",
-  prod:"Patrón estándar en cualquier integración con APIs externas, incluidas las de los propios proveedores cloud.",
+ {id:"backoff", fase:1, cat:"Buenas prácticas", titulo:"Límites de tasa, backoff exponencial y caché",
+  que:"Muchas APIs limitan las solicitudes por período y suelen rechazar el exceso con el código 429. El cliente lo previene espaciando las llamadas; ante una falla transitoria reintenta con esperas crecientes (backoff exponencial) y una variación aleatoria (jitter), y respeta la cabecera Retry-After si la recibe. Una caché evita volver a pedir lo ya descargado.",
+  uso:"El cliente de exploración (exploration/openf1_client.py) es secuencial y deja al menos 2,5 s entre solicitudes, con una marca en disco que vale entre corridas, sin bloqueo entre procesos simultáneos. Hace hasta 5 intentos ante 429, 5xx o error de red; usa Retry-After si es numérico, corta si pide más de 120 s y, sin esa cabecera, aplica backoff con jitter. Guarda en caché local las respuestas 200 y 404 por URL y variante. La documentación consultada el 01/12/2026 indicaba 3 solicitudes por segundo y 30 por minuto sin autenticación (verificar el valor vigente). El registro acumulado muestra 93 intentos, sin reintentos y con un máximo de 25 en 60 s: no se provocó un 429, y ese manejo se probó sólo con simulaciones. El extractor de SPEC-001 está previsto para S2 y todavía no existe.",
+  porque:"Reintentar de inmediato agrava la saturación y puede provocar un bloqueo. Un intervalo fijo es más simple que un limitador por ventana y alcanza para una extracción secuencial pequeña; lanzar solicitudes en paralelo complicaría el control del límite. La caché tiene un costo: un 404 guardado oculta datos que la fuente complete después, hasta que se pida otra variante o se borre la entrada.",
+  prod:"Es un patrón habitual al integrar APIs externas, también las de proveedores cloud, cuyos SDK suelen incluir reintentos. Con varios procesos se necesita coordinar el límite de forma compartida, por ejemplo con una cola o un limitador central.",
   pregunta:"¿Qué hacés cuando una API te limita la cantidad de solicitudes?",
-  respuesta:"Respeto el límite con intervalo mínimo y concurrencia acotada, reintento con backoff exponencial y jitter, y registro lo descargado para no repetir. Es lo que hace el extractor de Pit Wall.",
-  junior:"Reintenta en un bucle sin espera.", senior:"Diseña la extracción para no llegar al límite y degradar bien si llega."},
+  respuesta:"Primero evito llegar al límite con un intervalo mínimo y concurrencia acotada; si igual rechaza, respeto Retry-After o aplico backoff exponencial con jitter, con un máximo de intentos, y no vuelvo a pedir lo que ya tengo. En Pit Wall, el cliente de exploración espera al menos 2,5 s entre solicitudes y los tests simulan un 429 con Retry-After; contra la fuente real no se observó ninguno.",
+  junior:"Reintenta en un bucle sin espera y sin tope.", senior:"Diseña la extracción para no llegar al límite, define cuándo abandonar y aclara qué comportamiento probó de verdad."},
 
  {id:"secretos-ci", fase:2, cat:"Buenas prácticas", titulo:"Secretos en CI/CD",
   que:"Las credenciales que usa un pipeline automatizado se guardan cifradas en el sistema de CI y se inyectan como variables de entorno en tiempo de ejecución.",
-  uso:"DATABRICKS_HOST y DATABRICKS_TOKEN viven en GitHub Secrets; el token tiene fecha de expiración.",
-  porque:"Escribir credenciales en el código las expone en el historial de Git para siempre. Lo ideal es la federación de identidad con credenciales temporales; si la plataforma no la ofrece, un token acotado y con expiración es el compromiso aceptable.",
+  uso:"Previsto. Las reglas del proyecto indican que en CI se usarán DATABRICKS_HOST y DATABRICKS_TOKEN como GitHub Secrets, y SPEC-001 exige recibir las credenciales sólo por variables de entorno. El repositorio no acredita que esos secretos estén cargados, el workflow ci actual no los usa (ejecuta lint y tests, con permiso de sólo lectura sobre el contenido) y no hay un ADR sobre la autenticación de CI: SPEC-001 deja abierta la pregunta de si Free Edition permite usar un principal de servicio. El vencimiento del token queda por definir.",
+  porque:"Una credencial escrita en el código queda expuesta en el historial de Git; si ocurre, hay que revocarla, porque borrarla del último commit no alcanza. Lo preferible es la federación de identidad con credenciales temporales; si no está disponible, un token acotado y con vencimiento es un compromiso que conviene documentar.",
   prod:"En empresas se usan principales de servicio, federación OIDC y gestores de secretos como Azure Key Vault o AWS Secrets Manager.",
   pregunta:"¿Cómo autenticás un pipeline de CI contra una plataforma de datos?",
-  respuesta:"Preferentemente con una identidad de servicio y credenciales temporales federadas; si no, con un token de alcance mínimo, con expiración, guardado como secreto del CI. En Pit Wall, el token está en GitHub Secrets y la decisión quedó documentada en un ADR.",
+  respuesta:"Preferentemente con una identidad de servicio y credenciales temporales federadas; si no, con un token de alcance mínimo, con vencimiento, guardado como secreto del CI. En Pit Wall está previsto usar GitHub Secrets para el host y el token; el despliegue desde CI todavía no existe y la decisión sobre el tipo de identidad está pendiente.",
   junior:"Pega el token en el código para probar.", senior:"Minimiza alcance y duración de cada credencial y documenta el compromiso."},
 
  {id:"auto-loader", fase:3, cat:"Databricks", titulo:"Auto Loader",
@@ -324,7 +324,61 @@ const GUIA = [
   prod:"Lo habitual es que las personas usen OAuth U2M y las automatizaciones un principal de servicio con OAuth M2M o federación de identidad. La idea de perfiles o conexiones con nombre aparece también en la CLI de AWS y en Snowflake CLI; en Azure CLI se inicia sesión con az login.",
   pregunta:"¿Cómo te autenticás contra Databricks desde tu máquina y desde un pipeline de CI?",
   respuesta:"Desde mi máquina, con un perfil de la CLI y, preferentemente, OAuth de usuario; desde CI, con una identidad de servicio y credenciales de corta duración o, si la plataforma no lo permite, con un token acotado, con vencimiento y guardado como secreto. Verifico qué identidad y qué método quedaron activos sin exponer credenciales. En Pit Wall declaré un perfil local con OAuth U2M y comprobé que la CLI responde; falta registrar evidencia del perfil y del método, y la autenticación de CI está prevista.",
-  junior:"Pega un token en el repositorio o en un comando y da por buena cualquier respuesta.", senior:"Separa identidades de personas y de automatizaciones, no versiona credenciales y verifica con qué perfil y método se autenticó."}
+  junior:"Pega un token en el repositorio o en un comando y da por buena cualquier respuesta.", senior:"Separa identidades de personas y de automatizaciones, no versiona credenciales y verifica con qué perfil y método se autenticó."},
+
+ {id:"claves-naturales", fase:1, cat:"Fundamentos", titulo:"Claves naturales y duplicados",
+  que:"Una clave natural identifica una fila con atributos que ya trae el dato, sin generar un identificador artificial. Hay un duplicado cuando varias filas comparten esa clave; que las filas sean idénticas en todos los campos es un caso particular.",
+  uso:"exploration/spec.py declara la clave candidata de cada endpoint; por ejemplo, laps usa session_key, driver_number y lap_number. El perfilado no encontró claves nulas ni duplicadas: 0 de 9926 filas en laps y 0 de 1023 en race_control, siempre sobre lo medido. En race_control la combinación de sesión y fecha se repite, por eso la clave incluye message. La deduplicación en Silver (DQ-02) está prevista; reemplazar la extracción anterior completa con desempate determinista es una propuesta (H14).",
+  porque:"Un identificador generado en la carga cambia al reprocesar y no permite reconocer el mismo hecho. Usar DISTINCT sólo elimina filas idénticas en las columnas seleccionadas. La clave natural exige validar que sea estable y única, y cero duplicados en una muestra no lo demuestra para toda la fuente.",
+  prod:"Conviene validar la unicidad en cada carga, porque declarar una clave primaria no siempre la hace cumplir: en tablas de Unity Catalog las restricciones de clave primaria son informativas y en las tablas estándar de Snowflake tampoco se aplican (verificar según la versión y el tipo de tabla). En modelos dimensionales suele agregarse una clave sustituta sin dejar de controlar la natural.",
+  pregunta:"¿Cómo elegís y validás la clave de una tabla?",
+  respuesta:"Parto de la granularidad, propongo la combinación mínima de campos que identifica una fila y mido nulos y duplicados; además defino qué versión gana si el dato se vuelve a entregar. En Pit Wall, sesión y fecha no alcanzaban para race_control porque se repetían; con message no hubo duplicados en los 1023 mensajes de la muestra.",
+  junior:"Supone que un campo con nombre de identificador es único.", senior:"Mide la unicidad, declara sobre qué datos la comprobó y define la regla de versión."},
+
+ {id:"vacio-vs-falla", fase:1, cat:"Buenas prácticas", titulo:"Respuestas vacías frente a fallas",
+  que:"Una respuesta sin registros puede significar que no ocurrió nada, que el dato todavía no está o no existe en la fuente, o que la consulta está mal armada. Una falla es no haber obtenido una respuesta utilizable. Son estados distintos y requieren tratamientos distintos.",
+  uso:"OpenF1 respondió HTTP 404 con el detalle 'No results found.' cuando no hubo resultados. parse_records convierte sólo ese caso en una lista vacía y rechaza cualquier otra respuesta inesperada. En la muestra, meetings filtrado por session_key dio ese 404 y por meeting_key dio 200; en Melbourne 2023, pit no trajo filas aunque laps tenía 65 vueltas de salida de boxes. SPEC-001 todavía establece archivo vacío y estado SUCCEEDED; distinguir EMPTY de FAILED según el endpoint es una propuesta (H1), no aprobada ni implementada.",
+  porque:"Tratar todo 404 como error detendría la carga por datos ausentes; tratarlo siempre como éxito puede dar por completa una carrera sin datos y no volver a pedirla. El contexto, como la presencia de vueltas de salida sin paradas registradas, ayuda a detectar la diferencia.",
+  prod:"Se suele registrar un estado por unidad de extracción, controlar la completitud contra otra fuente o tabla relacionada, limitar los reintentos de los vacíos y alertar sobre la cobertura. El significado de cada código depende del contrato de cada API.",
+  pregunta:"Una API devuelve cero registros. ¿Cómo decidís si es un resultado válido o un problema?",
+  respuesta:"Verifico el código y el cuerpo exactos, reviso que la consulta use un filtro admitido, contrasto con datos relacionados y defino para cada recurso si el vacío es aceptable, se reintenta o es una falla. En Pit Wall, una carrera sin filas en pit tenía 65 vueltas de salida de boxes: el vacío no permitía concluir que no había habido pasos por boxes.",
+  junior:"Cuenta como éxito todo lo que no lanza una excepción.", senior:"Modela estados explícitos y hace visible la falta de cobertura."},
+
+ {id:"reproducibilidad-hash", fase:1, cat:"Buenas prácticas", titulo:"Reproducibilidad con hash crudo y canónico",
+  que:"Un hash resume un contenido en una huella de longitud fija. El hash crudo se calcula sobre los bytes recibidos; el canónico, sobre una representación normalizada, para que diferencias de orden no cuenten como cambios de contenido.",
+  uso:"profiling.py calcula SHA-256 del cuerpo crudo y del contenido canónico, con las filas ordenadas y las claves JSON ordenadas. En la sesión 9472, dos descargas de los seis endpoints por sesión, con unos 3 minutos de diferencia, coincidieron en ambos hashes. Eso no dice nada sobre cambios a horas o días. De la sesión 11428 hay un único snapshot de referencia: la comparación está pendiente. Las respuestas crudas quedan en una caché fuera de Git, de modo que en un clon limpio se descargan datos que pueden diferir.",
+  porque:"Comparar sólo cantidades de filas no detecta valores modificados, y comparar sólo bytes marca como cambio un simple reordenamiento. Con los dos hashes se distingue un cambio de serialización de uno de contenido, sin versionar los datos completos; en cambio, el hash no muestra qué fila cambió. La normalización aplicada no reordena las listas internas de un registro.",
+  prod:"Los hashes se usan para verificar la integridad de archivos y detectar cambios entre cargas. Para auditar qué cambió hace falta además conservar las versiones, con un almacenamiento crudo inmutable o con el historial de una tabla, dentro de su período de retención.",
+  pregunta:"¿Cómo comprobarías si una fuente cambió datos que ya habías descargado?",
+  respuesta:"Vuelvo a descargar con una variante que evite la caché, comparo hash crudo y canónico y, si difiere el contenido, comparo por clave natural para ubicar las filas. En Pit Wall, el script de snapshot guarda estados, filas, tamaños, fechas y ambos hashes; hasta ahora sólo se midió estabilidad entre dos descargas cercanas de una sesión.",
+  junior:"Concluye que no cambió porque la cantidad de filas es igual.", senior:"Declara qué compara, en qué intervalo lo midió y qué no puede concluir."},
+
+ {id:"muestra-intencional", fase:1, cat:"Fundamentos", titulo:"Muestra estratificada intencional y sus límites",
+  que:"Selección de casos elegidos a propósito para cubrir condiciones distintas. A diferencia de un muestreo probabilístico, no todos los elementos tienen una probabilidad conocida de ser elegidos y no permite estimar frecuencias de la población.",
+  uso:"S1 perfila 10 sesiones (9 carreras y 1 sprint) de 2023 a 2026: una línea base, el par sprint y carrera de Shanghai 2024, candidatas por condiciones y la primera y la última carrera de 2026 al corte. En las 9 carreras hubo bandera roja en 3, lluvia en 4, auto de seguridad en 6 y virtual en 7, según race_control y weather, sin contraste con otra fuente. La fecha de corte quedó fija en el código. meetings y sessions se midieron para las cuatro temporadas.",
+  porque:"Descargar todas las sesiones demandaba más solicitudes y tiempo para un objetivo exploratorio; una muestra aleatoria podía omitir bandera roja, lluvia o auto de seguridad. El costo es que lo observado no se generaliza y que la volumetría extrapolada es una estimación. El ADR-001, que registra estas alternativas, está en estado de propuesta.",
+  prod:"Al perfilar una fuente grande se combinan casos límite elegidos a propósito, para descubrir problemas, con muestreo aleatorio o controles sobre el total, para medir cuán frecuentes son. Las funciones de muestreo de una plataforma no reemplazan la definición del objetivo.",
+  pregunta:"¿Qué podés concluir de un perfilado hecho sobre una muestra elegida a propósito?",
+  respuesta:"Puedo afirmar que ciertos casos existen y diseñar reglas para ellos; no puedo afirmar con qué frecuencia ocurren ni que no haya otros. En Pit Wall, una de las 9 carreras de la muestra no tiene datos de pit: eso obliga a prever el caso, pero no estima cuántas carreras carecen de ellos.",
+  junior:"Extrapola los porcentajes de la muestra a todo el histórico.", senior:"Explica el criterio de selección, limita las conclusiones y planifica cómo medir lo pendiente."},
+
+ {id:"tests-offline", fase:1, cat:"Buenas prácticas", titulo:"Tests offline con fixtures",
+  que:"Tests que se ejecutan sin red ni servicios reales. Una fixture es un dato de prueba fijo; un doble de prueba reemplaza una dependencia, como una sesión HTTP o un reloj, para controlar su comportamiento.",
+  uso:"tests/fixtures/openf1 guarda recortes de respuestas reales, de hasta 50 filas por endpoint, con atribución. test_fixtures.py y test_profiling.py prueban funciones puras de profiling.py; test_openf1_client.py inyecta una sesión, un reloj y una espera falsos para simular 429, errores de red y caché sin esperar tiempo real. Los tests referencian criterios S1-CA. El workflow ci está configurado para ejecutar lint y tests, pero no hay evidencia archivada de una corrida de pytest, de ruff ni de CI sobre la rama de S1.",
+  porque:"Llamar a la API en los tests los volvería lentos y variables y consumiría el límite de solicitudes. Los datos totalmente sintéticos permiten forzar casos límite, y de hecho se usan para algunos, pero pueden no reflejar tipos y nulos de la fuente. Los recortes reales son parciales y están elegidos o priorizados: no prueban que la fuente siga igual ni representan sus frecuencias.",
+  prod:"Es habitual combinar tests unitarios sin red, que corren en cada cambio, con tests de integración o controles de contrato contra el sistema real, menos frecuentes. El principio se aplica igual a código para Databricks, Snowflake, Fabric o AWS cuando la lógica se separa de la entrada y salida.",
+  pregunta:"¿Cómo probás código que consume una API externa?",
+  respuesta:"Separo las funciones puras de la entrada y salida, inyecto la sesión HTTP y el reloj, y uso fixtures para los datos; dejo la verificación contra la API real como un control aparte. En Pit Wall, el test del 429 comprueba que se respeta Retry-After con una sesión falsa y sin dormir de verdad.",
+  junior:"Prueba a mano contra la API y no deja nada repetible.", senior:"Diseña las dependencias para poder reemplazarlas y aclara qué no cubren los tests offline."},
+
+ {id:"adr", fase:1, cat:"Buenas prácticas", titulo:"Registros de decisiones de arquitectura (ADR)",
+  que:"Documento breve que registra una decisión de diseño: contexto, decisión, alternativas consideradas, consecuencias y estado.",
+  uso:"ADR-001 describe el diseño de la exploración de OpenF1. Está en estado de propuesta: es un borrador redactado a partir del código y sus alternativas y motivos deben validarse antes de aceptarlo. Registra, entre otras consecuencias, que exploration no tiene SPEC propia, una excepción que se aceptaría junto con el ADR.",
+  porque:"Los comentarios y los mensajes de commit no suelen reunir las alternativas descartadas ni sus costos. Un ADR por decisión no trivial permite revisarla después sin reconstruirla de memoria; documentar decisiones triviales agrega ruido.",
+  prod:"Es una práctica independiente de la plataforma: se versiona junto al código, se revisa antes de aceptar la decisión y, si cambia, se agrega un registro que reemplaza al anterior.",
+  pregunta:"¿Cómo documentás una decisión técnica para que otra persona pueda revisarla?",
+  respuesta:"Escribo el problema, la opción elegida, las alternativas con su motivo de descarte, las consecuencias negativas y el estado. En Pit Wall, ADR-001 deja asentado que la exploración vive separada del extractor y que eso puede duplicar código en S2; todavía está propuesto.",
+  junior:"Registra sólo lo que eligió, después de hecho.", senior:"Hace explícitos las alternativas, los costos y qué falta validar."}
 ];
 
 const BANCO = [
@@ -335,11 +389,17 @@ const BANCO = [
  {nivel:"Intermedia", q:"¿Cómo manejarías un cambio de esquema en la fuente?",
   a:"Guardando el crudo intacto, detectando el cambio contra el contrato, usando columnas de rescate o evolución de esquema en la ingesta y desviando a cuarentena lo que no cumple. Auto Loader con _rescued_data cubre esto en Pit Wall."},
  {nivel:"Intermedia", q:"¿Por qué la extracción corre fuera de Databricks?",
-  a:"Porque Free Edition restringe el acceso saliente a internet y porque separar extracción de transformación permite reprocesar sin volver a llamar a la API. En una empresa, la misma separación se justifica por responsabilidades y costos."},
+  a:"En el diseño de Pit Wall, la extracción está prevista en GitHub Actions; las especificaciones lo fundamentan en que Free Edition restringe el acceso saliente. En S1, una solicitud a OpenF1 desde serverless respondió 200, lo que no prueba estabilidad, respuestas grandes ni acceso a otros destinos. La propuesta H13, todavía sin aprobar, es mantener GitHub Actions justificándolo en la separación entre extracción y transformación y repetir la prueba antes de depender de la otra vía."},
  {nivel:"Avanzada", q:"Silver duplicó filas después de una reejecución. ¿Qué revisás?",
   a:"La clave natural y la regla de deduplicación, si el reproceso forzado generó archivos nuevos con los mismos registros, el estado del checkpoint de Auto Loader y si la carga usa MERGE o inserts. Luego agrego un test que reproduzca el caso."},
  {nivel:"Avanzada", q:"¿Cómo demostrarías que tu pipeline es correcto?",
-  a:"Tests unitarios de las transformaciones, expectativas con métricas por corrida, conciliación de conteos entre capas, validación manual contra casos conocidos y reejecuciones que demuestran idempotencia, todo documentado como evidencia."}
+  a:"Tests unitarios de las transformaciones, expectativas con métricas por corrida, conciliación de conteos entre capas, validación manual contra casos conocidos y reejecuciones que demuestran idempotencia, todo documentado como evidencia."},
+ {nivel:"Intermedia", q:"¿Cómo explorás una fuente nueva antes de diseñar la ingesta?",
+  a:"Leo su documentación y términos de uso, descargo con cuidado del límite de solicitudes, mido granularidad, claves, tipos, nulos, volumen y casos sin datos, y registro qué quedó confirmado y qué no. En Pit Wall, S1 produjo un contrato en borrador y propuestas de cambio a las especificaciones, antes de escribir el extractor."},
+ {nivel:"Intermedia", q:"¿Cómo diferenciás un dato medido, un supuesto y una propuesta?",
+  a:"Lo medido tiene evidencia y alcance; un supuesto está pendiente de confirmación; una propuesta es un cambio que todavía requiere decisión. En Pit Wall, el límite de 30 solicitudes por minuto figura como documentado y no verificado, el plazo de 24 horas para estabilizar una sesión quedó no determinado y los hallazgos H1 a H14 incluyen propuestas sin aprobar."},
+ {nivel:"Avanzada", q:"Una métrica depende de un endpoint con cobertura incompleta. ¿Qué hacés?",
+  a:"Mido y publico la cobertura, defino qué se excluye y por qué, y evalúo una reconstrucción desde otras fuentes validándola antes de usarla. En Pit Wall, una carrera de la muestra no tiene datos de pit; informar la cobertura por carrera y evaluar la reconstrucción desde stints y laps es una propuesta (H8)."}
 ];
 
 const EQUIV = [
@@ -351,7 +411,9 @@ const EQUIV = [
  ["Catálogo y gobierno","Unity Catalog","Bases, esquemas, roles y Horizon","Purview / catálogo de OneLake","Glue Data Catalog / Lake Formation"],
  ["Orquestación","Lakeflow Jobs","Tasks / dbt Cloud","Data Factory / Fabric pipelines","Step Functions / MWAA"],
  ["Despliegue como código","Asset Bundles / Terraform","Terraform / schemachange","Bicep / Terraform / Git en Fabric","Terraform / CloudFormation"],
- ["SQL analítico","Databricks SQL","Warehouses virtuales","Endpoint SQL / Warehouse de Fabric","Athena / Redshift"]
+ ["SQL analítico","Databricks SQL","Warehouses virtuales","Endpoint SQL / Warehouse de Fabric","Athena / Redshift"],
+ ["Declaración de claves primarias (verificar si se aplican)","Restricciones informativas en Unity Catalog","No aplicadas en tablas estándar; sí en tablas híbridas","NOT ENFORCED en Fabric Warehouse","Informativas en Redshift"],
+ ["Hash SHA-256 en SQL","sha2","SHA2","HASHBYTES en T-SQL","SHA2 en Redshift / sha256 en Athena"]
 ];
 
 /* ============ RENDER ============ */
