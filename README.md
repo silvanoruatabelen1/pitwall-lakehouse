@@ -11,7 +11,7 @@ Proyecto para responder esas preguntas con un lakehouse en Databricks y datos p�
 | Componente | Estado | Evidencia y pendientes |
 |---|---|---|
 | Plataformas y repositorio (S0) | Implementado | [Catálogo y esquemas](evidence/s0-02-show-schemas.png), [volumen](evidence/s0-03-volumen-landing.png), [herramientas y CLI](evidence/s0-05-herramientas-y-cli.md) y [CI en `main`](evidence/s0-04-ci-verde.png) |
-| Contrato de datos OpenF1 (S1) | En curso: contrato v0.1 en borrador | Medido sobre una [muestra intencional](evidence/s1/t2_muestra.md): [perfil por endpoint](evidence/s1/t4_perfil.md), [pruebas](evidence/s1/t5_pruebas.md), [volumetría](evidence/s1/t6_volumetria.md) y [acceso saliente desde serverless](evidence/s1/egress_test.md) (una sola solicitud). Quedan los [pendientes del contrato](docs/data_contract.md#7-pendientes), pasar los cambios propuestos a las SPEC y la corrida de CI de la rama del sprint, que todavía no se ejecutó |
+| Contrato de datos OpenF1 (S1) | En curso: contrato v0.1 en borrador | Medido sobre una [muestra intencional](evidence/s1/t2_muestra.md): [perfil por endpoint](evidence/s1/t4_perfil.md), [pruebas](evidence/s1/t5_pruebas.md), [volumetría](evidence/s1/t6_volumetria.md) y [acceso saliente desde serverless](evidence/s1/egress_test.md) (una sola solicitud). Quedan los [pendientes del contrato](docs/data_contract.md#7-pendientes), y pasar los cambios propuestos a las SPEC. [Tests y CI de la rama](evidence/s1/ci.md) |
 | Extracción en GitHub Actions → volumen (S2) | Previsto | — |
 | Bronze con Auto Loader (S3) | Previsto | — |
 | Silver con Lakeflow y expectativas (S4) | Previsto | — |
