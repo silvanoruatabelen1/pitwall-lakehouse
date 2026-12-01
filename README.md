@@ -2,26 +2,35 @@
 
 **¿Cuánto cuesta parar en boxes en cada circuito, cuánto se degrada cada compuesto y cuándo funciona un undercut?**
 
-Lakehouse en Databricks construido con datos públicos de Fórmula 1 (OpenF1): extracción programada e idempotente en GitHub Actions, ingesta incremental con Auto Loader, arquitectura medallion sobre Delta Lake, calidad declarativa con Lakeflow, SQL analítico y despliegue como código con Databricks Asset Bundles.
+Proyecto para responder esas preguntas con un lakehouse en Databricks y datos públicos de Fórmula 1 (OpenF1). Hoy incluye la preparación de las plataformas, la exploración de la fuente sobre una muestra y el contrato de datos en borrador. El lakehouse todavía no está construido.
+
+**Arquitectura prevista:** extracción programada e idempotente en GitHub Actions, ingesta incremental con Auto Loader, arquitectura medallion sobre Delta Lake, calidad declarativa con Lakeflow, SQL analítico y despliegue como código con Databricks Asset Bundles.
 
 > **Estado:** en construcción. La tabla distingue lo implementado de lo previsto.
 
-| Componente | Estado |
-|---|---|
-| Plataformas y repositorio | Previsto (S0) |
-| Contrato de datos OpenF1 | Previsto (S1) |
-| Extracción en GitHub Actions → volumen | Previsto (S2) |
-| Bronze con Auto Loader | Previsto (S3) |
-| Silver con Lakeflow y expectativas | Previsto (S4) |
-| Gold: pérdida en boxes y degradación | Previsto (S5) |
-| Orquestación con Lakeflow Jobs y bundles | Previsto (S6) |
-| Undercut | Previsto (S7) |
-| Módulo Snowflake + dbt (opcional) | Previsto (S8) |
+| Componente | Estado | Evidencia y pendientes |
+|---|---|---|
+| Plataformas y repositorio (S0) | Implementado | [Catálogo y esquemas](evidence/s0-02-show-schemas.png), [volumen](evidence/s0-03-volumen-landing.png), [herramientas y CLI](evidence/s0-05-herramientas-y-cli.md) y [CI en `main`](evidence/s0-04-ci-verde.png) |
+| Contrato de datos OpenF1 (S1) | En curso: contrato v0.1 en borrador | Medido sobre una [muestra intencional](evidence/s1/t2_muestra.md): [perfil por endpoint](evidence/s1/t4_perfil.md), [pruebas](evidence/s1/t5_pruebas.md), [volumetría](evidence/s1/t6_volumetria.md) y [acceso saliente desde serverless](evidence/s1/egress_test.md) (una sola solicitud). Quedan los [pendientes del contrato](docs/data_contract.md#7-pendientes), pasar los cambios propuestos a las SPEC y la corrida de CI de la rama del sprint, que todavía no se ejecutó |
+| Extracción en GitHub Actions → volumen (S2) | Previsto | — |
+| Bronze con Auto Loader (S3) | Previsto | — |
+| Silver con Lakeflow y expectativas (S4) | Previsto | — |
+| Gold: pérdida en boxes y degradación (S5) | Previsto | — |
+| Orquestación con Lakeflow Jobs y bundles (S6) | Previsto | — |
+| Undercut (S7) | Previsto | — |
+| Módulo Snowflake + dbt, opcional (S8) | Previsto | — |
+
+El alcance y los límites de cada archivo se detallan en el [índice de evidencia](evidence/README.md).
 
 ## Documentación
+- Contrato de datos (borrador): [docs/data_contract.md](docs/data_contract.md)
+- Exploración de OpenF1: [exploration/README.md](exploration/README.md)
 - Especificaciones: [docs/specs](docs/specs/README.md)
 - Decisiones de arquitectura: [docs/decisions](docs/decisions/)
 - Guía de estudio: [docs/guia/index.html](docs/guia/index.html)
+
+## Fuente y atribución
+Datos de [OpenF1](https://openf1.org/), proyecto comunitario no oficial, bajo licencia [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). La atribución alcanza a los datos y a sus derivados incluidos en el repositorio: la [evidencia](evidence/README.md) y los [recortes usados en los tests](tests/fixtures/openf1/README.md).
 
 ## Aclaraciones
 Proyecto personal sin fines comerciales, con datos públicos de OpenF1, desarrollado en Databricks Free Edition. No está asociado a la Fórmula 1, la FIA ni ningún equipo, y no representa trabajo para ninguna empresa.
