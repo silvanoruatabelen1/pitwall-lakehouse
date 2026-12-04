@@ -739,6 +739,33 @@ def write_fixtures(data: dict, seasons: dict, rain_key: int, safety_key: int) ->
         (FIXTURES / f"{name}.json").write_text(text, encoding="utf-8", newline="\n")
 
 
+def write_not_found_fixtures(data: dict, client: OpenF1Client) -> None:
+    """Las dos respuestas 404 que SPEC-001 §5 exige distinguir (CA-07), completas y reales.
+
+    Una es una consulta válida sin resultados (el endpoint ``pit`` de una carrera sin filas);
+    la otra, un filtro inválido. Son mensajes de error, no datos de carreras.
+    """
+    empty = [d["pit"].response for d in data.values() if d["pit"].response.status == 404]
+    if len(empty) != 1:
+        raise RuntimeError(
+            f"Se esperaba una sesión con `pit` vacío en la muestra, hay {len(empty)}"
+        )
+    invalid = client.get(f"meetings?session_key={BASELINE}")  # de la caché: T5 ya lo pidió
+    for name, response in (
+        ("not_found_empty_pit", empty[0]),
+        ("not_found_invalid_filter_meetings", invalid),
+    ):
+        kept = {"content-type", "content-length"}
+        record = {
+            "url": response.url,
+            "status": response.status,
+            "headers": {k: v for k, v in response.headers.items() if k.lower() in kept},
+            "body": response.body.decode("utf-8"),
+        }
+        text = json.dumps(record, ensure_ascii=False, indent=1) + "\n"
+        (FIXTURES / f"{name}.json").write_text(text, encoding="utf-8", newline="\n")
+
+
 def update_contract(merged: dict[str, list[pf.Record]]) -> None:
     """Reemplaza las tablas de campos del contrato entre sus marcas."""
     if not CONTRACT.exists():
@@ -792,6 +819,7 @@ def main() -> None:
     if not rain or not safety:
         raise RuntimeError("La muestra necesita una sesión con lluvia y otra con SC y VSC")
     write_fixtures(data, seasons, rain_key=rain[0], safety_key=safety[0])
+    write_not_found_fixtures(data, client)
     update_contract(merged)
     print(f"Listo: {len(sample)} sesiones. Resultados en {OUT}")
 

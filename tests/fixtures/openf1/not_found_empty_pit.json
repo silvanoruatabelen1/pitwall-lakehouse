@@ -1,0 +1,9 @@
+{
+ "url": "https://api.openf1.org/v1/pit?session_key=7787",
+ "status": 404,
+ "headers": {
+  "Content-Type": "application/json",
+  "Content-Length": "30"
+ },
+ "body": "{\"detail\":\"No results found.\"}"
+}

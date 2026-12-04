@@ -6,7 +6,7 @@ Este ADR reúne las opciones y no elige. La decisión es de Belén y conviene to
 
 ## Contexto
 - El `LICENSE` del repositorio de OpenF1 es CC BY-NC-SA 4.0 (verificado el 04/12/2026). Exige atribución, uso no comercial y compartir igual. Ni la documentación ni el README del repositorio dicen de forma expresa que esa licencia alcance a los datos que sirve la API ([contrato de datos](../data_contract.md#licencia-y-uso-de-los-datos)).
-- El repositorio es público y contiene hoy 8 archivos en `tests/fixtures/openf1/` (157 KB): recortes reales de hasta 50 filas por endpoint, generados por `exploration/run_s1.py`. Tienen atribución en su README.
+- El repositorio es público y contiene hoy 8 archivos de datos en `tests/fixtures/openf1/` (157 KB): recortes reales de hasta 50 filas por endpoint, generados por `exploration/run_s1.py`. Tienen atribución en su README. Hay además dos respuestas 404 reales completas, que son mensajes de error y no datos de carreras.
 - SPEC-001 v0.2, CA-07, pide que un test de contrato distinga "sin resultados" de "filtro inválido" "con fixtures reales recortadas".
 - SPEC-000 v0.2, sección 6, remite a un ADR el tratamiento de los datos redistribuidos.
 - La licencia del código del repositorio no se eligió, y no hay `LICENSE`. Es una decisión distinta de esta, aunque se cruzan en un punto (ver Consecuencias).
@@ -37,6 +37,6 @@ Lo que no depende de esta decisión: el cuerpo de un 404 (`{"detail": "No result
 
 ## Consecuencias
 - Con A: el directorio `tests/fixtures/openf1/` lleva su propio aviso de licencia sea cual sea la del código, y el README lo declara. Si se elige una licencia permisiva para el código, esa excepción debe decirse expresamente.
-- Con B: hay que reemplazar los 8 archivos, ajustar `exploration/run_s1.py` (hoy los genera desde la caché) y los tests que los leen, y versionar SPEC-001 (CA-07).
+- Con B: hay que reemplazar los 8 archivos de datos (las dos respuestas 404 pueden quedar tal cual), ajustar `exploration/run_s1.py` (hoy los genera desde la caché) y los tests que los leen, y versionar SPEC-001 (CA-07).
 - En ambos casos: la licencia del código se elige aparte, y mientras no se elija el repositorio no tiene `LICENSE`.
 - El resto del contenido derivado de los datos (evidencia y contrato) queda sujeto a la lectura más restrictiva de la licencia hasta que se aclare.
