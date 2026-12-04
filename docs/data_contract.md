@@ -21,7 +21,7 @@ Fuente de lo marcado como documentación: [openf1.org](https://openf1.org/) y [o
 
 ### Licencia y uso de los datos
 
-**Qué está verificado.** El archivo [`LICENSE`](https://github.com/br-g/openf1/blob/main/LICENSE) del repositorio de OpenF1 es Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional (CC BY-NC-SA 4.0), leído el 04/12/2026.
+**Qué está verificado.** El archivo [`LICENSE`](https://github.com/br-g/openf1/blob/main/LICENSE) del repositorio de OpenF1 es Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional (CC BY-NC-SA 4.0), leído el 04/12/2026 (no hay captura ni copia archivada en `evidence/`).
 
 **Qué no está claro.** Ni la documentación ni el README del repositorio fijan términos para los datos que sirve la API, y la licencia se publica con el código del repositorio. No es explícito que alcance a los datos. Mientras no se aclare, este proyecto se comporta como si alcanzara a los datos y a todo lo derivado de ellos, que es la lectura más restrictiva. No es asesoramiento legal.
 
@@ -56,7 +56,7 @@ No hubo campos fuera de la documentación ni campos documentados ausentes. Todos
 
 ## 3. Contrato por endpoint
 
-Las tablas de campos las genera `exploration/run_s1.py`. "Tipo SPEC-003" es el declarado en su diagrama; "—" significa que la SPEC no declara tipo. Las reglas DQ-01 a DQ-06 son de SPEC-003; DQ-07 en adelante son **propuestas**.
+Las tablas de campos las genera `exploration/run_s1.py`. "Tipo SPEC-003" es el declarado en su diagrama; "—" significa que la SPEC no declara tipo. Las reglas DQ-01 a DQ-06 son de SPEC-003; DQ-07 en adelante son **propuestas de este contrato**. Atención: SPEC-003 v0.2 también define una DQ-07 (cobertura de `pit` por carrera), que corresponde a la **DQ-10** de este contrato; las numeraciones de DQ-07 en adelante no coinciden y están por unificar. Mientras tanto, en este documento DQ-07 es la regla de huecos en `lap_number`.
 
 ### meetings
 Se consulta por `year` o `meeting_key`; con `session_key` responde 404. DQ-01 (clave no nula), DQ-02 (única).
@@ -238,7 +238,7 @@ Las reglas propuestas no están implementadas como expectativas ni tienen todas 
 
 | # | Sección afectada | Valor anterior | Valor medido | Propuesta |
 |---|---|---|---|---|
-| H1 | SPEC-001 §5, CA-04 | Endpoint sin datos: archivo vacío y `SUCCEEDED` | El vacío llega como 404. En 2023 Melbourne `pit` no trae filas y `laps` tiene 65 vueltas de salida ([T5 b](../evidence/s1/t5_pruebas.md)) | En `meetings`, `pit`, `race_control` y `weather`: estado `EMPTY`, sin archivo, que se vuelve a pedir en las corridas siguientes hasta un máximo (propuesta: 3) y se informa. En `sessions`, `drivers`, `laps` y `stints`: `FAILED` |
+| H1 | SPEC-001 §5, CA-04 | Endpoint sin datos: archivo vacío y `SUCCEEDED` | El vacío llega como 404. En 2023 Melbourne `pit` no trae filas y `laps` tiene 65 vueltas de salida ([T5 b](../evidence/s1/t5_pruebas.md)) | En `meetings`, `pit`, `race_control` y `weather`: estado `EMPTY`, sin archivo, que se vuelve a pedir en las corridas siguientes hasta un máximo (propuesta de SPEC-001 v0.2, sin medir: 3 corridas o 7 días desde el fin de la sesión) y se informa. En `sessions`, `drivers`, `laps` y `stints`: `FAILED` |
 | H2 | SPEC-001 §3, §4.4 y §4.5 | Cada endpoint se consulta con `session_key` y no se repite si está `SUCCEEDED` | `meetings?session_key=9472` responde 404; por `meeting_key` responde 200 | `meetings` y `sessions` por `year`, en una partición sin `session_key`. Se vuelven a extraer cuando el descubrimiento encuentra sesiones nuevas o cambia el hash; si no, DQ-06 mandaría a cuarentena las vueltas de carreras nuevas |
 | H3 | SPEC-001 §4.3, SPEC-000 §3 | Carreras = `session_type = Race`, terminadas hace 24 h o más | Incluye 6 sprints por temporada; hay carreras canceladas y futuras | `session_name = Race` y no cancelada; conservar el margen de 24 h desde `date_end` |
 | H4 | SPEC-000 §3, brief | Alcance 2023–2025 | 2023–2025: 70 carreras. Con 2026: 92 | Decidir si 2026 entra en el MVP; dejar las temporadas como parámetro |
@@ -250,7 +250,7 @@ Las reglas propuestas no están implementadas como expectativas ni tienen todas 
 | H10 | SPEC-003 §9 (pregunta) | Cómo identificar auto de seguridad y virtual | `category = SafetyCar`, `flag` nulo; conviven `VIRTUAL SAFETY CAR …` y `VSC …`, además de `SAFETY CAR THROUGH THE PIT LANE`. Despliegues y cierres no coinciden: 13 y 10 (auto), 10 y 8 (virtual); en Shanghai un virtual pasa a auto de seguridad sin mensaje de cierre. `lap_number` nunca nulo (1023 mensajes) | Para S5, a validar con tests: clasificar por `message`; un auto de seguridad cierra un virtual abierto; roja desde `RED` o `SESSION ABORTED` hasta `SESSION STARTED` ([secuencias](../evidence/s1/t5_pruebas.md)), incluyendo el relanzamiento (sus mensajes no son `category = SafetyCar`); tras `IN THIS LAP`, excluir por piloto hasta completar la vuelta de relanzamiento; bandera a cuadros como último cierre; asignar vueltas por fecha (inferencia: `lap_number` del mensaje no es por piloto) |
 | H11 | SPEC-003 §3 `laps` | Granularidad: "una vuelta de un piloto en una sesión" | 50 pilotos-sesión difieren de `session_result.number_of_laps`; en los 42 con una fila de más, la última no tiene `lap_duration`. En 2026 Lusail, 8 pilotos no tienen la vuelta 22. Un piloto-sesión de 2024 Interlagos no tiene dato oficial y quedó fuera de la comparación | Precisar la granularidad como "vuelta registrada", que puede no estar completada; agregar DQ-07 (no detecta faltantes al final) y DQ-08 |
 | H12 | SPEC-003 §3 `weather` | `rainfall` sin tipo | Entero 0 o 1 | Tipar como booleano en Silver |
-| H13 | SPEC-001 §2, SPEC-000 §6, brief, CLAUDE.md | La extracción corre fuera de Databricks porque Free Edition restringe el acceso saliente | Una solicitud desde serverless respondió 200 | Mantener GitHub Actions, justificado en la separación entre extracción y transformación; repetir la prueba antes de depender de la otra vía |
+| H13 | SPEC-001 §2, SPEC-000 §6, brief, CLAUDE.md | La extracción corre fuera de Databricks porque Free Edition restringe el acceso saliente | Una solicitud desde serverless respondió 200 | Mantener GitHub Actions por la cuota diaria de serverless (consumo no medido) y por no depender de una lista de dominios no publicada, además de separar extracción y transformación (incorporado a SPEC-001 §2 v0.2; borrador en [ADR-005](decisions/ADR-005-extraccion-en-github-actions.md)); repetir la prueba antes de depender de la otra vía |
 | H14 | SPEC-003 §6 DQ-02 | Deduplicar quedándose con el registro más reciente | No se midió: con `force`, una fila que la fuente haya eliminado sobreviviría a la deduplicación | La última extracción de cada (sesión, endpoint) reemplaza a la anterior, con desempate determinista |
 
 ## 6. Reproducibilidad
@@ -266,12 +266,17 @@ Dos descargas de los seis endpoints de `session_key=9472`, con unos 3 minutos de
 - Estabilidad del acceso saliente desde serverless y su comportamiento con respuestas grandes.
 - Duración real del backfill: la de [T6](../evidence/s1/t6_volumetria.md) es calculada.
 - Tolerancia de cuarentena por corrida (se define en S4).
+- Fuente del límite de tasa (3 por segundo y 30 por minuto): hoy está citado y la documentación leída no lo declara.
+- Decidir fixtures reales o sintéticas ([ADR-003](decisions/ADR-003-fixtures-y-licencia-de-datos.md)), antes de mergear a `main`, y elegir la licencia del código (independiente; todavía no hay archivo `LICENSE`).
+- Aclarar con OpenF1 si su licencia alcanza a los datos de la API (no se consultó).
+- Unificar la numeración de reglas DQ entre este contrato y SPEC-003 v0.2 (ver sección 3).
+- Confirmar si la temporada 2026 entra en el MVP (H4; SPEC-000 la deja pendiente).
 
 ## 8. Historial
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.0 | 29/11/2026 | Plantilla |
 | 0.1 | 01/12/2026 | Mediciones sobre la muestra de S1 |
-| 0.2 | 04/12/2026 | Alineado con las SPEC v0.2: el límite de tasa pasa de documentado a citado (la documentación leída no lo declara); sección de licencia y uso de los datos con el `LICENSE` de OpenF1 verificado |
+| 0.2 | 04/12/2026 | Alineado con las SPEC v0.2: el límite de tasa pasa de documentado a citado (la documentación leída no lo declara); sección de licencia y uso de los datos con el `LICENSE` de OpenF1 leído; H13 y H1 alineados con SPEC-001 v0.2; aviso sobre la numeración de DQ-07 en adelante frente a SPEC-003 v0.2; pendientes ampliados |
 
 Datos de [OpenF1](https://openf1.org/), licencia CC BY-NC-SA 4.0.

@@ -46,3 +46,14 @@ Sin hallazgos altos ni medios; no encontró secretos ni identificadores en los a
 
 - El entorno local usa Python 3.14.7; la convención y el CI usan 3.11.
 - `databricks bundle validate` no aplica todavía: no existe `databricks.yml`.
+
+## Actualización del 04/12/2026
+
+Estado de los pendientes de arriba tras los commits posteriores. Se verificó leyendo `.github/workflows/ci.yml`, `.python-version` y `requirements-dev.txt`; las revisiones no se volvieron a correr, de modo que no son un nuevo informe de `bundle-reviewer`.
+
+| Pendiente | Estado |
+|---|---|
+| Acciones fijadas por etiqueta y herramientas sin versión máxima | Resuelto en el código: las acciones están fijadas por SHA de commit, el runner es `ubuntu-24.04` y las dependencias están fijadas con versión exacta y hash en `requirements-dev.txt` |
+| El entorno local usa Python 3.14.7 | Resuelto: entorno recreado con Python 3.11.18 ([ci.md](ci.md)) |
+| `databricks bundle validate` no aplica | Sin cambios: sigue sin existir `databricks.yml` |
+| Escáner de secretos en CI (RNF-04) | Sin cambios: pendiente |

@@ -14,7 +14,7 @@ El Sprint 1 requiere medir OpenF1 para redactar el [contrato de datos](../data_c
 4. **Caché local por URL y variante.** Se guardan las respuestas 200 y 404 en `.cache/openf1/`, fuera de Git. Una nueva descarga de la misma URL exige una variante explícita (reproducibilidad y snapshots).
 5. **Muestra intencional y corte fijo.** Diez sesiones elegidas para cubrir casos, con la fecha de corte `AS_OF` escrita en el código para que la selección no cambie al reejecutar.
 6. **Evidencia generada.** El script escribe `evidence/s1/` y reemplaza las tablas de campos del contrato entre sus marcas.
-7. **Qué se versiona.** Recortes de respuestas reales (hasta 50 filas por endpoint) como fixtures con atribución; de los snapshots, sólo estados, tamaños, fechas y hashes (crudo y canónico).
+7. **Qué se versiona.** Recortes de respuestas reales (hasta 50 filas por endpoint) como fixtures con atribución; de los snapshots, sólo estados, tamaños, fechas y hashes (crudo y canónico). La redistribución de esos recortes quedó abierta tras verificar la licencia de la fuente: ver [ADR-003](ADR-003-fixtures-y-licencia-de-datos.md).
 8. **Snapshots manuales.** La comparación se corre a mano, sin cron, por tratarse de una medición puntual.
 
 ## Alternativas consideradas
