@@ -22,6 +22,20 @@ Proyecto para responder esas preguntas con un lakehouse en Databricks y datos p�
 
 El alcance y los límites de cada archivo se detallan en el [índice de evidencia](evidence/README.md).
 
+## Entorno local
+Python **3.11**, el mismo que usa el CI (versión declarada en `.python-version`). Con [uv](https://docs.astral.sh/uv/), que descarga ese Python sin instalarlo en el sistema:
+
+```text
+uv venv --python 3.11 --seed .venv
+uv pip sync requirements-dev.txt
+uv pip install --no-deps -e .
+.venv\Scripts\python -m pytest
+```
+
+Sin uv, con otro Python 3.11 instalado: `py -3.11 -m venv .venv`, y después `python -m pip install --require-hashes -r requirements-dev.txt` y `python -m pip install --no-deps -e .`.
+
+`requirements-dev.txt` fija las versiones exactas de todas las dependencias, con hash, y es lo que instala el CI. Se regenera con `uv pip compile pyproject.toml --extra dev --python-version 3.11 --universal --generate-hashes -o requirements-dev.txt`. Las acciones del workflow están fijadas por SHA de commit.
+
 ## Documentación
 - Contrato de datos (borrador): [docs/data_contract.md](docs/data_contract.md)
 - Exploración de OpenF1: [exploration/README.md](exploration/README.md)
