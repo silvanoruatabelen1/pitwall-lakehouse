@@ -11,7 +11,7 @@ Proyecto para responder esas preguntas con un lakehouse en Databricks y datos p�
 | Componente | Estado | Evidencia y pendientes |
 |---|---|---|
 | Plataformas y repositorio (S0) | Implementado | [Catálogo y esquemas](evidence/s0-02-show-schemas.png), [volumen](evidence/s0-03-volumen-landing.png), [herramientas y CLI](evidence/s0-05-herramientas-y-cli.md) y [CI en `main`](evidence/s0-04-ci-verde.png) |
-| Contrato de datos OpenF1 (S1) | En curso: contrato v0.1 en borrador | Medido sobre una [muestra intencional](evidence/s1/t2_muestra.md): [perfil por endpoint](evidence/s1/t4_perfil.md), [pruebas](evidence/s1/t5_pruebas.md), [volumetría](evidence/s1/t6_volumetria.md) y [acceso saliente desde serverless](evidence/s1/egress_test.md) (una sola solicitud). Quedan los [pendientes del contrato](docs/data_contract.md#7-pendientes), y pasar los cambios propuestos a las SPEC. [Tests y CI de la rama](evidence/s1/ci.md) |
+| Contrato de datos OpenF1 (S1) | En curso: contrato v0.2 en borrador | Medido sobre una [muestra intencional](evidence/s1/t2_muestra.md): [perfil por endpoint](evidence/s1/t4_perfil.md), [pruebas](evidence/s1/t5_pruebas.md), [volumetría](evidence/s1/t6_volumetria.md) y [acceso saliente desde serverless](evidence/s1/egress_test.md) (una sola solicitud). Quedan los [pendientes del contrato](docs/data_contract.md#7-pendientes), Las SPEC 000, 001 y 003 ya están en v0.2 con los hallazgos. [Tests y CI de la rama](evidence/s1/ci.md) |
 | Extracción en GitHub Actions → volumen (S2) | Previsto | — |
 | Bronze con Auto Loader (S3) | Previsto | — |
 | Silver con Lakeflow y expectativas (S4) | Previsto | — |
@@ -30,7 +30,9 @@ El alcance y los límites de cada archivo se detallan en el [índice de evidenci
 - Guía de estudio: [docs/guia/index.html](docs/guia/index.html)
 
 ## Fuente y atribución
-Datos de [OpenF1](https://openf1.org/), proyecto comunitario no oficial, bajo licencia [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). La atribución alcanza a los datos y a sus derivados incluidos en el repositorio: la [evidencia](evidence/README.md) y los [recortes usados en los tests](tests/fixtures/openf1/README.md).
+Datos de [OpenF1](https://openf1.org/), proyecto comunitario no oficial, bajo licencia [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). El `LICENSE` del repositorio de OpenF1 es CC BY-NC-SA 4.0 (verificado el 04/12/2026); la documentación no aclara de forma expresa si esa licencia alcanza a los datos que sirve la API, y este proyecto se comporta como si lo hiciera. Eso implica tres condiciones: **atribución** (citar la fuente, enlazar la licencia e indicar si se modificó el material), **uso no comercial** (este proyecto es de portfolio y sin fines comerciales) y **compartir igual** (lo derivado se redistribuye con la misma licencia o una compatible). La atribución alcanza a los datos y a sus derivados incluidos en el repositorio: la [evidencia](evidence/README.md) y los [recortes usados en los tests](tests/fixtures/openf1/README.md).
+
+Dos decisiones siguen abiertas y son independientes: si las fixtures reales de los tests se mantienen con atribución y aviso de uso no comercial o se reemplazan por sintéticas ([propuesta sin decidir](docs/decisions/ADR-003-fixtures-y-licencia-de-datos.md)), y qué licencia lleva el código del repositorio, que todavía no se eligió. Hasta entonces el repositorio no tiene archivo `LICENSE`.
 
 ## Aclaraciones
 Proyecto personal sin fines comerciales, con datos públicos de OpenF1, desarrollado en Databricks Free Edition. No está asociado a la Fórmula 1, la FIA ni ningún equipo, y no representa trabajo para ninguna empresa.

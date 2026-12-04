@@ -1,6 +1,6 @@
 # Contrato de datos — OpenF1
 
-**Versión:** 0.1 · **Medido:** 01/12/2026 · **Estado:** borrador
+**Versión:** 0.2 · **Medido:** 01/12/2026 · **Estado:** borrador
 
 Muestra: 10 sesiones (9 carreras y 1 sprint) de 2023 a 2026, elegidas para cubrir casos ([T2](../evidence/s1/t2_muestra.md)). `meetings` y `sessions`: las cuatro temporadas completas. Lo que aquí dice "en la muestra" no está garantizado para las demás sesiones. Los resultados se regeneran con [exploration/](../exploration/README.md).
 
@@ -11,13 +11,31 @@ Muestra: 10 sesiones (9 carreras y 1 sprint) de 2023 a 2026, elegidas para cubri
 | URL base | `https://api.openf1.org/v1/` |
 | Cobertura | 2023 en adelante; en 2026 hay 22 carreras terminadas al 01/12/2026 ([T1](../evidence/s1/t1_sesiones.md)) |
 | Autenticación | No requerida para datos históricos. Los datos en vivo (de 30 min antes a 30 min después de una sesión) requieren suscripción (documentación) |
-| Límite de tasa | Sin autenticación: 3 solicitudes por segundo y 30 por minuto (documentación). No se probó superarlo |
+| Límite de tasa | Se cita 3 solicitudes por segundo y 30 por minuto sin autenticación, pero la documentación oficial leída no lo declara (30/11 y relectura del 04/12/2026; en esta parte de la página se leyó un resumen, no el texto). Fuente a confirmar. No se probó superarlo |
 | Cabeceras de límite | No se observó `Retry-After` ni `X-RateLimit-*` en respuestas 200 y 404 ([T3](../evidence/s1/t3_extraccion.md)) |
 | Ritmo usado | Secuencial, al menos 2,5 s entre solicitudes: 93 intentos, 0 reintentos, máximo 25 en una ventana de 60 s ([T3](../evidence/s1/t3_extraccion.md), registro acumulado) |
 | Sin resultados | HTTP 404 con `{"detail": "No results found."}` |
-| Términos de uso | CC BY-NC-SA 4.0; uso educativo y no comercial (documentación) |
+| Licencia | El `LICENSE` del repositorio de OpenF1 es CC BY-NC-SA 4.0 (verificado el 04/12/2026). Su alcance sobre los datos que sirve la API no es explícito: ver [Licencia y uso de los datos](#licencia-y-uso-de-los-datos) |
 
 Fuente de lo marcado como documentación: [openf1.org](https://openf1.org/) y [openf1.org/docs](https://openf1.org/docs/), consultadas el 01/12/2026.
+
+### Licencia y uso de los datos
+
+**Qué está verificado.** El archivo [`LICENSE`](https://github.com/br-g/openf1/blob/main/LICENSE) del repositorio de OpenF1 es Creative Commons Atribución-NoComercial-CompartirIgual 4.0 Internacional (CC BY-NC-SA 4.0), leído el 04/12/2026.
+
+**Qué no está claro.** Ni la documentación ni el README del repositorio fijan términos para los datos que sirve la API, y la licencia se publica con el código del repositorio. No es explícito que alcance a los datos. Mientras no se aclare, este proyecto se comporta como si alcanzara a los datos y a todo lo derivado de ellos, que es la lectura más restrictiva. No es asesoramiento legal.
+
+| Condición | Qué implica aquí | Dónde se cumple |
+|---|---|---|
+| Atribución | Citar la fuente, enlazar la licencia e indicar si se modificó el material (recortes, agregados, tablas derivadas) | [README](../README.md), pie de cada salida derivada y [README de las fixtures](../tests/fixtures/openf1/README.md) |
+| No comercial | Ningún uso comercial de los datos ni de sus derivados. El proyecto es de portfolio, sin fines comerciales; quien lo reutilice con fines comerciales no podría usar esos datos | [Aclaraciones del README](../README.md) |
+| Compartir igual | Lo derivado de los datos que se redistribuya debería publicarse con la misma licencia o una compatible | Pendiente de decidir qué se considera derivado (ADR-003) |
+
+**Qué contiene el repositorio de datos de OpenF1:** recortes reales de hasta 50 filas por endpoint en `tests/fixtures/openf1/` (157 KB), agregados y listados en `evidence/s1/`, los valores medidos de este contrato y las salidas de los snapshots. Las respuestas completas están en una caché local que Git ignora.
+
+**Dos decisiones separadas, ninguna tomada:**
+1. Si las fixtures reales se mantienen con atribución y aviso de uso no comercial, o se reemplazan por sintéticas. Propuesta con ventajas y riesgos de cada una, sin decisión: [ADR-003](decisions/ADR-003-fixtures-y-licencia-de-datos.md).
+2. La licencia del código del repositorio. Todavía no se eligió y no hay archivo `LICENSE`, de modo que por ahora nadie tiene permiso expreso para reutilizar el código. Es independiente de la anterior: la licencia del código no cambia la de los datos. Si las fixtures reales se mantienen, su directorio llevará su propio aviso con cualquier licencia de código.
 
 ## 2. Resumen por endpoint
 
@@ -209,7 +227,7 @@ Las reglas propuestas no están implementadas como expectativas ni tienen todas 
 | Origen | [SUPUESTO] | Resultado | Evidencia |
 |---|---|---|---|
 | SPEC-001 §4.3 | 24 h alcanzan para que una sesión se estabilice | **No determinado.** El snapshot disponible se tomó unas 43 h después de la carrera ([fechas](../evidence/s1/t1_sesiones.md)), así que no sirve para este supuesto (pendiente en la sección 7) | [T7](../evidence/s1/t7_snapshot_11428_20261201T130124Z.json) |
-| SPEC-001 §8 | Límite para históricos sin autenticación | **Documentado, no verificado empíricamente:** 3/s y 30/min | [openf1.org](https://openf1.org/), [T3](../evidence/s1/t3_extraccion.md) |
+| SPEC-001 §8 | Límite para históricos sin autenticación | **Citado, no declarado en la documentación leída y no verificado empíricamente:** 3/s y 30/min; fuente a confirmar | [openf1.org/docs](https://openf1.org/docs/), [T3](../evidence/s1/t3_extraccion.md) |
 | SPEC-001 §8 | Una solicitud por (sesión, endpoint) trae todo | **Sin indicios de paginación en `laps`** en la muestra (hasta 1344 filas; diferencias contra el resultado oficial en H11). **No determinado** para los demás endpoints | [T5 d](../evidence/s1/t5_pruebas.md) |
 | SPEC-003 introducción, §3 y §9 | Nombres y tipos de campos | **Confirmado en la muestra**, con una salvedad: `pit_duration` está obsoleto según la documentación (H6) | [T4](../evidence/s1/t4_perfil.md) |
 | SPEC-003 §4 | Corrección por combustible (definir en ADR) | **No determinado:** es una decisión de S5 | — |
@@ -224,7 +242,7 @@ Las reglas propuestas no están implementadas como expectativas ni tienen todas 
 | H2 | SPEC-001 §3, §4.4 y §4.5 | Cada endpoint se consulta con `session_key` y no se repite si está `SUCCEEDED` | `meetings?session_key=9472` responde 404; por `meeting_key` responde 200 | `meetings` y `sessions` por `year`, en una partición sin `session_key`. Se vuelven a extraer cuando el descubrimiento encuentra sesiones nuevas o cambia el hash; si no, DQ-06 mandaría a cuarentena las vueltas de carreras nuevas |
 | H3 | SPEC-001 §4.3, SPEC-000 §3 | Carreras = `session_type = Race`, terminadas hace 24 h o más | Incluye 6 sprints por temporada; hay carreras canceladas y futuras | `session_name = Race` y no cancelada; conservar el margen de 24 h desde `date_end` |
 | H4 | SPEC-000 §3, brief | Alcance 2023–2025 | 2023–2025: 70 carreras. Con 2026: 92 | Decidir si 2026 entra en el MVP; dejar las temporadas como parámetro |
-| H5 | SPEC-001 §4.5 | "Intervalo mínimo" sin valor | Límite documentado de 30 por minuto; sin cabeceras de límite | Fijar 2,5 s, secuencial |
+| H5 | SPEC-001 §4.5 | "Intervalo mínimo" sin valor | Límite citado de 30 por minuto (fuente a confirmar); sin cabeceras de límite | Fijar 2,5 s, secuencial |
 | H6 | SPEC-003 §3 y §5 | `pit_duration` | Igual a `lane_duration` en 404 de 404 filas; la documentación anuncia su retiro al final de 2026. `stop_duration` nulo en 65,84 % | Usar `lane_duration`; `stop_duration` como opcional |
 | H7 | SPEC-003 §4 `fct_pit_loss` | Vuelta de entrada y salida sin definir | Salida en `lap_number + 1` en 395 de 404 paradas. Las 9 excepciones son de 2026 Melbourne, que además tiene 15 vueltas de salida sin parada en la vuelta anterior | Salida = vuelta siguiente **sólo si** tiene `is_pit_out_lap`; excluir y contar el resto. Entrada = `lap_number` es una **inferencia** (no se contrastó `pit.date` con la ventana de la vuelta). Definir en S5 las paradas consecutivas, bajo roja o sin duración |
 | H8 | SPEC-003 §4 `fct_pit_loss` | Depende de `pit` | 1 carrera de 9 sin datos de `pit` (H1) | Informar cobertura por carrera; evaluar reconstrucción desde `stints` y `laps` |
@@ -254,5 +272,6 @@ Dos descargas de los seis endpoints de `session_key=9472`, con unos 3 minutos de
 |---|---|---|
 | 0.0 | 29/11/2026 | Plantilla |
 | 0.1 | 01/12/2026 | Mediciones sobre la muestra de S1 |
+| 0.2 | 04/12/2026 | Alineado con las SPEC v0.2: el límite de tasa pasa de documentado a citado (la documentación leída no lo declara); sección de licencia y uso de los datos con el `LICENSE` de OpenF1 verificado |
 
 Datos de [OpenF1](https://openf1.org/), licencia CC BY-NC-SA 4.0.

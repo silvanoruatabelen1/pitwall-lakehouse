@@ -5,7 +5,7 @@
 Borrador redactado a partir del código de [exploration/](../../exploration/README.md). Las alternativas y sus motivos se reconstruyeron al redactarlo y deben validarse antes de aceptar la decisión.
 
 ## Contexto
-El Sprint 1 requiere medir OpenF1 para redactar el [contrato de datos](../data_contract.md) y revisar los supuestos de las SPEC. La fuente no tiene SLA, publica un límite de tasa ([documentación](https://openf1.org/docs/)) y sus datos se distribuyen bajo CC BY-NC-SA 4.0. El extractor de SPEC-001 todavía no existe.
+El Sprint 1 requiere medir OpenF1 para redactar el [contrato de datos](../data_contract.md) y revisar los supuestos de las SPEC. La fuente no tiene SLA, tiene un límite de tasa que la documentación no declara (se cita 30 por minuto; fuente a confirmar, [documentación](https://openf1.org/docs/)) y sus datos se distribuyen bajo CC BY-NC-SA 4.0. El extractor de SPEC-001 todavía no existe.
 
 ## Decisión
 1. **Herramienta separada del extractor.** El código vive en `exploration/`, no en `ingestion/`. No tiene SPEC propia: sus criterios de aceptación (S1-CA-01 a S1-CA-07) figuran en su README.

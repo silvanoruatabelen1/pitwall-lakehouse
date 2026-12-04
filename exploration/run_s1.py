@@ -211,7 +211,7 @@ def t3_extraction(fetches: list[Fetch], log: Path) -> None:
             "## Registro acumulado de intentos",
             f"Incluye las consultas de prueba y los snapshots. Intentos: {total['attempts']}. "
             f"Estados: {total['statuses']}. Reintentos: {total['retries']}. Máximo en una "
-            f"ventana de 60 s: {total['peak_per_window']} (límite documentado: 30).",
+            f"ventana de 60 s: {total['peak_per_window']} (límite citado: 30; fuente a confirmar).",
             "## Cabeceras observadas",
             "Sólo se muestran valores de las cabeceras de contenido, caché y límite.",
             table(["Cabecera", "Respuestas", "Valores"], header_rows),

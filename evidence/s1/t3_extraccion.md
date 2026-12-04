@@ -8,7 +8,7 @@ Cabeceras de límite de tasa (`Retry-After`, `X-RateLimit-*`): ninguna en estas 
 
 ## Registro acumulado de intentos
 
-Incluye las consultas de prueba y los snapshots. Intentos: 93. Estados: {200: 91, 404: 2}. Reintentos: 0. Máximo en una ventana de 60 s: 25 (límite documentado: 30).
+Incluye las consultas de prueba y los snapshots. Intentos: 93. Estados: {200: 91, 404: 2}. Reintentos: 0. Máximo en una ventana de 60 s: 25 (límite citado: 30; fuente a confirmar).
 
 ## Cabeceras observadas
 
