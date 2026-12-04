@@ -45,12 +45,12 @@ Filas y tamaños: promedio por carrera sobre las 9 carreras ([T6](../evidence/s1
 |---|---|---|---|---|---|---|
 | meetings | un gran premio o test | `meeting_key` | 0 de 101 | 24–27 por temporada | — | — |
 | sessions | una sesión | `session_key` | 0 de 495 | 118–131 por temporada | — | — |
-| drivers | un piloto en una sesión | `session_key, driver_number` | 0 de 204 | 20 | 8278 | 1529 |
-| laps | una vuelta registrada de un piloto | `session_key, driver_number, lap_number` | 0 de 9926 | 1061 | 506315 | 37104 |
+| drivers | un piloto en una sesión | `session_key, driver_number` | 0 de 204 | 20 | 8278 | 1528 |
+| laps | una vuelta registrada de un piloto | `session_key, driver_number, lap_number` | 0 de 9926 | 1061 | 506315 | 36775 |
 | stints | un tramo con un juego de neumáticos | `session_key, driver_number, stint_number` | 0 de 681 | 73 | 10749 | 600 |
-| pit | un paso por el carril de boxes | `session_key, driver_number, lap_number` | 0 de 404 | 45 | 8070 | 889 |
-| race_control | un mensaje | `session_key, date, message` | 0 de 1023 | 111 | 28284 | 2245 |
-| weather | una medición | `session_key, date` | 0 de 1659 | 175 | 37667 | 2635 |
+| pit | un paso por el carril de boxes | `session_key, driver_number, lap_number` | 0 de 404 | 45 | 8070 | 885 |
+| race_control | un mensaje | `session_key, date, message` | 0 de 1023 | 111 | 28284 | 2232 |
+| weather | una medición | `session_key, date` | 0 de 1659 | 175 | 37667 | 2633 |
 
 No hubo campos fuera de la documentación ni campos documentados ausentes. Todos los campos que nombra SPEC-003 están presentes y los tipos que declara su diagrama coinciden.
 
@@ -231,7 +231,7 @@ Las reglas propuestas no están implementadas como expectativas ni tienen todas 
 | SPEC-001 §8 | Una solicitud por (sesión, endpoint) trae todo | **Sin indicios de paginación en `laps`** en la muestra (hasta 1344 filas; diferencias contra el resultado oficial en H11). **No determinado** para los demás endpoints | [T5 d](../evidence/s1/t5_pruebas.md) |
 | SPEC-003 introducción, §3 y §9 | Nombres y tipos de campos | **Confirmado en la muestra**, con una salvedad: `pit_duration` está obsoleto según la documentación (H6) | [T4](../evidence/s1/t4_perfil.md) |
 | SPEC-003 §4 | Corrección por combustible (definir en ADR) | **No determinado:** es una decisión de S5 | — |
-| SPEC-003 §7 | Volumen de decenas de MB | **Parcial.** Entrada confirmada en orden de magnitud: 42 MB crudos y 3,15 MB en JSONL gzip estimados para 2023–2025. El tamaño de Gold, al que se refiere la sección, no se midió | [T6](../evidence/s1/t6_volumetria.md) |
+| SPEC-003 §7 | Volumen de decenas de MB | **Parcial.** Entrada confirmada en orden de magnitud: 42 MB crudos y 3,13 MB en JSONL gzip estimados para 2023–2025 (medido con Python 3.11; con 3.14 salía 3,15 MB: el compresor cambia entre versiones). El tamaño de Gold, al que se refiere la sección, no se midió | [T6](../evidence/s1/t6_volumetria.md) |
 | SPEC-001 §2 (no marcado como supuesto) | Free Edition impide llamar a OpenF1 desde Databricks | **Acceso saliente a OpenF1 desde serverless: verificado**, con este alcance: una solicitud, un workspace, un momento; no prueba estabilidad ni respuestas grandes (H13) | [Prueba](../evidence/s1/egress_test.md) |
 
 ## 5. Hallazgos que cambian las SPEC

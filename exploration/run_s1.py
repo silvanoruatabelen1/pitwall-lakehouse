@@ -7,6 +7,7 @@ la caché de ``.cache/openf1/`` y no vuelve a llamar a la API.
 from __future__ import annotations
 
 import json
+import platform
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -683,7 +684,9 @@ def t6_volume(sample: dict, data: dict, seasons: dict) -> None:
         "T6. Volumetría",
         [
             f"Promedio por carrera sobre {len(race_keys)} carreras de la muestra (sin sprint). "
-            "Es una muestra intencional: la extrapolación es una estimación.",
+            "Es una muestra intencional: la extrapolación es una estimación. Los tamaños en gzip "
+            f"se midieron con Python {platform.python_version()}: el compresor cambia entre "
+            "versiones y el mismo contenido puede variar unos pocos por ciento.",
             table(
                 [
                     "Endpoint",
