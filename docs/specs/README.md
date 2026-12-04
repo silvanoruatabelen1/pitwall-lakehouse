@@ -4,10 +4,10 @@ Desarrollo guiado por especificaciones: ningún componente se implementa sin su 
 
 | Documento | Qué fija | Estado |
 |---|---|---|
-| [SPEC-000 Sistema](SPEC-000-sistema.md) | Requerimientos funcionales y no funcionales del sistema | Borrador v0.1 |
-| [SPEC-001 Ingesta](SPEC-001-ingesta.md) | Extracción de OpenF1 con GitHub Actions hacia el volumen de Unity Catalog | Borrador v0.1 |
+| [SPEC-000 Sistema](SPEC-000-sistema.md) | Requerimientos funcionales y no funcionales del sistema | Borrador v0.2 |
+| [SPEC-001 Ingesta](SPEC-001-ingesta.md) | Extracción de OpenF1 con GitHub Actions hacia el volumen de Unity Catalog | Borrador v0.2 |
 | [SPEC-002 Orquestación](SPEC-002-orquestacion.md) | Disparo, Lakeflow Job, reintentos, fallas y alertas | Borrador v0.1 |
-| [SPEC-003 Modelo de datos](SPEC-003-modelo-datos.md) | Tablas Bronze, Silver y Gold, granularidad, claves y DER | Borrador v0.1 (supuestos a confirmar en S1) |
+| [SPEC-003 Modelo de datos](SPEC-003-modelo-datos.md) | Tablas Bronze, Silver y Gold, granularidad, claves y DER | Borrador v0.2 (hallazgos de S1 incorporados; lo no medido sigue marcado) |
 | [Contrato de datos](../data_contract.md) | Diccionario campo por campo y reglas de calidad | Plantilla; se completa en S1 |
 
 ## Ciclo de vida
