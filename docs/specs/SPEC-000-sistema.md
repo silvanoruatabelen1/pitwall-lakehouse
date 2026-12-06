@@ -16,6 +16,8 @@ Proveer datos confiables y reproducibles de carreras de Fórmula 1 (2023 en adel
 ## 3. Alcance
 **Incluye:** carreras principales (`session_name = 'Race'`, no canceladas; las carreras sprint se excluyen del MVP porque OpenF1 también les asigna `session_type = 'Race'`) de 2023 a 2025 como backfill (70 sesiones medidas en S1); la temporada 2026 se carga como incremento para validar la ingesta programada [DECISIÓN PENDIENTE DE CONFIRMAR: es la recomendación de S1; si se descarta, el MVP queda en 2023–2025 con temporadas como parámetro]; endpoints meetings, sessions, drivers, laps, stints, pit, race_control, weather; capas raw, Bronze, Silver y Gold en Databricks; orquestación programada; despliegue con Asset Bundles; CI en GitHub Actions.
 **Excluye (MVP):** car_data, prácticas y clasificación, carreras sprint, streaming en vivo, ML, tableros complejos. Snowflake es un módulo opcional posterior.
+**Por qué se excluyen las sprints (`session_name = 'Sprint'`):** son más cortas y su estrategia de paradas no es comparable con la de una carrera.
+Mezclarlas con las carreras obligaría a filtrarlas en cada métrica de pérdida en boxes, degradación y undercut.
 
 ## 4. Requerimientos funcionales
 | Id | Requerimiento |
@@ -39,7 +41,7 @@ Proveer datos confiables y reproducibles de carreras de Fórmula 1 (2023 en adel
 | RNF-01 | Idempotencia | Ejecutar dos veces el pipeline sobre la misma entrada no cambia conteos de Silver ni de Gold. | Test de reejecución + conteos en `evidence/` |
 | RNF-02 | Reproducibilidad | Jobs y pipelines definidos en Asset Bundles; el único paso manual es la creación inicial del catálogo, documentada. | `databricks bundle validate` en CI; revisión del repo |
 | RNF-03 | Costo y cuota | Costo monetario cero; las corridas entran en los límites de Free Edition (5 tareas concurrentes, una pipeline por tipo, warehouse 2X-Small, cuota diaria). | Revisión `databricks-quota-guard`; corridas sin cortes por cuota |
-| RNF-04 | Seguridad | Ningún secreto en el repositorio; tokens en GitHub Secrets con expiración; permisos mínimos sobre catálogo y volumen. | Revisión `bundle-reviewer`; búsqueda de secretos en CI |
+| RNF-04 | Seguridad | Ningún secreto en el repositorio; tokens en GitHub Secrets con expiración; permisos mínimos sobre catálogo y volumen. | Revisión manual; búsqueda de secretos en CI |
 | RNF-05 | Respeto de la fuente | Nunca superar el límite de tasa de OpenF1; User-Agent identificable. | Logs del extractor |
 | RNF-06 | Observabilidad | Cada corrida deja logs con sesión, endpoint, registros y duración; métricas de expectativas por corrida; fallas notifican. | Logs de Actions, historial del Job, event log de la pipeline |
 | RNF-07 | Trazabilidad | Toda fila de Bronze y Silver se puede rastrear hasta el archivo de origen. | Columnas de linaje |
