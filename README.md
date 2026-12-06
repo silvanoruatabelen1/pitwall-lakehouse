@@ -2,26 +2,43 @@
 
 **¿Cuánto cuesta parar en boxes en cada circuito, cuánto se degrada cada compuesto y cuándo funciona un undercut?**
 
-Lakehouse en Databricks construido con datos públicos de Fórmula 1 (OpenF1): extracción programada e idempotente en GitHub Actions, ingesta incremental con Auto Loader, arquitectura medallion sobre Delta Lake, calidad declarativa con Lakeflow, SQL analítico y despliegue como código con Databricks Asset Bundles.
+Proyecto para responder esas preguntas con un lakehouse en Databricks y datos públicos de Fórmula 1 (OpenF1).
+
+**Arquitectura prevista:** extracción programada e idempotente en GitHub Actions hacia un volumen de Unity Catalog, ingesta incremental con Auto Loader, arquitectura medallion sobre Delta Lake, calidad declarativa con Lakeflow, SQL analítico y despliegue como código con Databricks Asset Bundles.
 
 > **Estado:** en construcción. La tabla distingue lo implementado de lo previsto.
 
-| Componente | Estado |
-|---|---|
-| Plataformas y repositorio | Previsto (S0) |
-| Contrato de datos OpenF1 | Previsto (S1) |
-| Extracción en GitHub Actions → volumen | Previsto (S2) |
-| Bronze con Auto Loader | Previsto (S3) |
-| Silver con Lakeflow y expectativas | Previsto (S4) |
-| Gold: pérdida en boxes y degradación | Previsto (S5) |
-| Orquestación con Lakeflow Jobs y bundles | Previsto (S6) |
-| Undercut | Previsto (S7) |
-| Módulo Snowflake + dbt (opcional) | Previsto (S8) |
+| Componente | Estado | Evidencia |
+|---|---|---|
+| Plataformas y repositorio (S0) | Implementado | [Catálogo y esquemas](evidence/s0-02-show-schemas.png), [volumen](evidence/s0-03-volumen-landing.png), [CI](evidence/s0-04-ci-verde.png) |
+| Exploración y contrato de datos (S1) | Implementado sobre una muestra de 10 sesiones | [Contrato de datos](docs/data_contract.md), [acceso saliente desde serverless](evidence/s1/egress_test_serverless_openf1_2026-12-01.png) |
+| Extractor en GitHub Actions → volumen (S2) | Previsto. Existe una pieza previa: `ingestion/openf1_urls.py` con su test | [Test](tests/test_openf1_urls.py) |
+| Bronze con Auto Loader (S3) | Previsto | — |
+| Silver con Lakeflow y expectativas (S4) | Previsto | — |
+| Gold: pérdida en boxes y degradación (S5) | Previsto | — |
+| Orquestación con Lakeflow Jobs y bundles (S6) | Previsto | — |
+| Undercut (S7), Snowflake + dbt opcional (S8), publicación (S9) | Previsto | — |
+
+## Entorno local
+Python **3.11** (declarado en `.python-version`, el mismo del CI). Con [uv](https://docs.astral.sh/uv/):
+
+```text
+uv venv --python 3.11 --seed .venv
+uv pip sync requirements-dev.txt
+uv pip install --no-deps -e .
+.venv\Scripts\python -m pytest
+```
+
+`requirements-dev.txt` fija las versiones exactas con hash. Se regenera con `uv pip compile pyproject.toml --extra dev --python-version 3.11 --universal --generate-hashes -o requirements-dev.txt`. Las acciones del workflow están fijadas por SHA de commit.
 
 ## Documentación
-- Especificaciones: [docs/specs](docs/specs/README.md)
-- Decisiones de arquitectura: [docs/decisions](docs/decisions/)
-- Guía de estudio: [docs/guia/index.html](docs/guia/index.html)
+- [Contrato de datos](docs/data_contract.md) y [exploración de OpenF1](exploration/README.md)
+- [Especificaciones](docs/specs) y [plan por sprints](docs/plan_por_sprints.md)
+- [Decisiones de arquitectura](docs/decisions)
+- [Guía de estudio](docs/guia/index.html)
+
+## Fuente y atribución
+Datos de [OpenF1](https://openf1.org/), proyecto comunitario no oficial, bajo licencia [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (según el `LICENSE` de su repositorio; la documentación no aclara si alcanza a los datos de la API y este proyecto se comporta como si lo hiciera). Se cita la fuente, el uso es no comercial y lo derivado que se redistribuye (evidencia y [recortes de los tests](tests/fixtures/openf1/README.md)) lleva la misma licencia. Siguen abiertas la decisión sobre las fixtures reales ([ADR-003](docs/decisions/ADR-003-fixtures-y-licencia-de-datos.md)) y la licencia del código, que todavía no se eligió: hasta entonces el repositorio no tiene `LICENSE`.
 
 ## Aclaraciones
 Proyecto personal sin fines comerciales, con datos públicos de OpenF1, desarrollado en Databricks Free Edition. No está asociado a la Fórmula 1, la FIA ni ningún equipo, y no representa trabajo para ninguna empresa.

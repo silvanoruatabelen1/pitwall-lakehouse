@@ -1,6 +1,6 @@
 # SPEC-000: Sistema Pit Wall Lakehouse
 
-**Versión:** 0.1 · **Estado:** borrador · **Fecha:** 29/11/2026
+**Versión:** 0.2 · **Estado:** borrador · **Fecha:** 04/12/2026
 
 ## 1. Propósito
 Proveer datos confiables y reproducibles de carreras de Fórmula 1 (2023 en adelante, fuente OpenF1) para responder: pérdida de tiempo en boxes por circuito (P1), degradación de neumáticos por compuesto y circuito (P2) y condiciones de éxito del undercut (P3). Detalle en `docs/brief.md`.
@@ -14,8 +14,8 @@ Proveer datos confiables y reproducibles de carreras de Fórmula 1 (2023 en adel
 | OpenF1 (sistema externo) | Fuente con límite de tasa y sin SLA |
 
 ## 3. Alcance
-**Incluye:** carreras (session_type = Race) 2023–2025; endpoints meetings, sessions, drivers, laps, stints, pit, race_control, weather; capas raw, Bronze, Silver y Gold en Databricks; orquestación programada; despliegue con Asset Bundles; CI en GitHub Actions.
-**Excluye (MVP):** car_data, prácticas y clasificación, streaming en vivo, ML, tableros complejos. Snowflake es un módulo opcional posterior.
+**Incluye:** carreras principales (`session_name = 'Race'`, no canceladas; las carreras sprint se excluyen del MVP porque OpenF1 también les asigna `session_type = 'Race'`) de 2023 a 2025 como backfill (70 sesiones medidas en S1); la temporada 2026 se carga como incremento para validar la ingesta programada [DECISIÓN PENDIENTE DE CONFIRMAR: es la recomendación de S1; si se descarta, el MVP queda en 2023–2025 con temporadas como parámetro]; endpoints meetings, sessions, drivers, laps, stints, pit, race_control, weather; capas raw, Bronze, Silver y Gold en Databricks; orquestación programada; despliegue con Asset Bundles; CI en GitHub Actions.
+**Excluye (MVP):** car_data, prácticas y clasificación, carreras sprint, streaming en vivo, ML, tableros complejos. Snowflake es un módulo opcional posterior.
 
 ## 4. Requerimientos funcionales
 | Id | Requerimiento |
@@ -45,10 +45,11 @@ Proveer datos confiables y reproducibles de carreras de Fórmula 1 (2023 en adel
 | RNF-07 | Trazabilidad | Toda fila de Bronze y Silver se puede rastrear hasta el archivo de origen. | Columnas de linaje |
 | RNF-08 | Calidad | Cada regla del contrato tiene implementación y test; la cuarentena se reporta por motivo. | Tests + reporte de calidad |
 | RNF-09 | Mantenibilidad | Lógica de negocio en funciones puras testeables; decisiones en ADR. | Tests de transformación |
-| RNF-10 | Honestidad | README y documentación sólo afirman resultados con evidencia enlazada. | Revisión `docs-evidence` |
+| RNF-10 | Honestidad | README y documentación sólo afirman resultados con evidencia enlazada. | Revisión manual al cerrar cada bloque |
 
 ## 6. Restricciones
-Databricks Free Edition (uso no comercial, sólo serverless, acceso saliente restringido). Fuente sin SLA. Dedicación de 6–10 horas semanales.
+Databricks Free Edition (uso no comercial, sólo serverless, acceso saliente a una lista de dominios no publicada; el acceso a OpenF1 desde serverless se verificó el 01/12/2026 con una solicitud en un workspace). Fuente sin SLA. Dedicación de 6–10 horas semanales.
+Licencia de la fuente: el archivo `LICENSE` del repositorio de OpenF1 es CC BY-NC-SA 4.0 (verificado el 04/12/2026); el texto no aclara de forma expresa si alcanza a los datos que sirve la API. El proyecto es estrictamente no comercial y cita la fuente; el tratamiento de datos redistribuidos (fixtures, resultados publicados) se define en un ADR.
 
 ## 7. Componentes y especificaciones
 | Componente | Especificación | Requerimientos |
@@ -68,3 +69,4 @@ Databricks Free Edition (uso no comercial, sólo serverless, acceso saliente res
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 29/11/2026 | Borrador inicial (versión Databricks) |
+| 0.2 | 04/12/2026 | Alcance por `session_name` con sprints excluidas (H3); 2026 como carga incremental, pendiente de confirmar (H4); acceso saliente verificado (H13); licencia de la fuente (LICENSE de OpenF1). Hallazgos medidos el 01/12/2026 sobre 10 sesiones |

@@ -1,19 +1,21 @@
 # Pit Wall Lakehouse — guía para Claude Code
 
 ## Propósito
-Lakehouse en Databricks Free Edition con datos públicos de F1 (OpenF1, 2023+) para estimar pérdida en boxes, degradación de neumáticos y efectividad del undercut. Proyecto de portfolio de Belén: el código tiene que ser legible, testeado y explicable en una entrevista. Contexto en `docs/brief.md`, plan en `docs/plan_por_sprints.md`, especificaciones en `docs/specs/`.
+Lakehouse en Databricks Free Edition con datos públicos de F1 (OpenF1, 2023+) para estimar pérdida en boxes, degradación de neumáticos y efectividad del undercut. Es un proyecto de portfolio de Belén: el código tiene que ser legible, testeado y explicable en una entrevista. Contexto en `docs/brief.md`, plan en `docs/plan_por_sprints.md`, diseño en `docs/specs/`.
 
-## Reglas no negociables
-- **Desarrollo guiado por especificaciones**: ningún componente se implementa sin su SPEC en `docs/specs/`. Antes de codificar, leer la SPEC y citar los criterios de aceptación (CA) que se cubren. Cada test referencia el CA que verifica. Si la implementación revela un error en la SPEC, se actualiza la SPEC en el mismo commit, con una línea en su historial; código y SPEC nunca divergen. Los `[SUPUESTO]` se confirman con evidencia antes de marcar una SPEC como confirmada.
-- **Todo como código**: jobs y pipelines se definen con Databricks Asset Bundles (`databricks.yml` y `resources/`). Nada se crea a mano en la interfaz, salvo la configuración inicial del catálogo, documentada en un ADR.
-- **Antes de `databricks bundle deploy` o `run`**: ejecutar `databricks bundle validate`, explicar qué recursos se crean o modifican y esperar confirmación explícita. Nunca ejecutar `bundle destroy` sin confirmación.
-- **Límites de Free Edition**: sólo serverless; acceso saliente restringido (la extracción de OpenF1 corre en GitHub Actions, no en Databricks); un SQL warehouse 2X-Small; máximo 5 tareas de jobs concurrentes; una pipeline activa por tipo; cuota diaria. Ningún diseño puede depender de superarlos.
+## Reglas
+- **Construir primero, documentar al cerrar un bloque.** Las SPEC de `docs/specs/` son el diseño vigente: se leen antes de implementar un componente y se corrigen sólo cuando el código las contradice, sin versiones nuevas ni tabla de historial. No crear ADR, informes de evidencia, índices ni resúmenes de sesión salvo que Belén los pida.
+- **Todo como código**: jobs y pipelines con Databricks Asset Bundles (`databricks.yml` y `resources/`). Nada se crea a mano en la interfaz, salvo la configuración inicial del catálogo.
+- **Antes de `databricks bundle deploy` o `run`**: ejecutar `databricks bundle validate`, explicar qué se crea o modifica y esperar confirmación. Nunca `bundle destroy` sin confirmación.
+- **Límites de Free Edition**: sólo serverless; acceso saliente limitado a una lista de dominios no publicada (`api.openf1.org` desde serverless está verificado: HTTP 200, una vez, el 01/12/2026); un SQL warehouse 2X-Small; máximo 5 tareas de jobs concurrentes; una pipeline activa por tipo; cuota diaria. La extracción de OpenF1 corre en GitHub Actions por la cuota y para no depender de esa lista. Ningún diseño puede depender de superar estos límites.
 - **Secretos**: ningún token, host privado ni contraseña en el repositorio, en logs ni en mensajes. Localmente, perfil de la CLI; en CI, `DATABRICKS_HOST` y `DATABRICKS_TOKEN` como GitHub Secrets.
-- **Honestidad**: no escribir en README ni docs resultados que no se ejecutaron. Lo previsto se marca como previsto.
+- **Honestidad**: README y documentación sólo dan como hecho lo que se ejecutó; lo previsto se marca como previsto.
+- **Una decisión con alternativas reales y costosa de revertir** merece un ADR corto (hasta 15 líneas), escrito cuando se decide y no después.
 
 ## Estructura
 ```
 ingestion/        Extractor Python de OpenF1 (corre en GitHub Actions y localmente)
+exploration/      Scripts de la exploración del Sprint 1 (no es código de producción)
 src/pitwall/      Funciones de transformación reutilizables y testeables
 pipelines/        Lakeflow Declarative Pipelines (Silver) y notebooks de Bronze
 sql/gold/         SQL de la capa Gold y del reporte de calidad
@@ -21,8 +23,8 @@ resources/        Definición de jobs y pipelines del bundle
 databricks.yml    Configuración del bundle (se crea en S2/S6)
 .github/workflows CI, ingesta programada y despliegue
 tests/            pytest; sin red ni Databricks reales (mocks)
-docs/             brief, plan, specs/, contrato de datos, decisions/ (ADR), guia/
-evidence/         Salidas reales: capturas, conteos, resultados exportados
+docs/             brief, plan, specs/, contrato de datos, decisions/, guia/
+evidence/         Capturas y salidas reales
 ```
 
 ## Comandos
@@ -34,26 +36,18 @@ evidence/         Salidas reales: capturas, conteos, resultados exportados
 ## Convenciones
 - Python 3.11, type hints, funciones puras separadas de la entrada/salida.
 - Raw: `/Volumes/pitwall/raw/landing/openf1/endpoint=X/season=YYYY/session_key=N/part-*.json.gz`; manifiesto en `/Volumes/pitwall/raw/landing/_control/manifest.jsonl`.
-- OpenF1: backoff exponencial con jitter ante 429; intervalo mínimo entre solicitudes; User-Agent identificable.
+- OpenF1: backoff exponencial con jitter ante 429; intervalo mínimo de 2,5 s entre solicitudes; User-Agent identificable.
 - Commits en español, imperativo, un cambio lógico por commit.
-- Cada decisión de diseño no trivial va a un ADR en `docs/decisions/`.
 
-## Subagentes disponibles (`.claude/agents/`)
-| Agente | Rol | Cuándo usarlo |
-|---|---|---|
-| `senior-data-engineer` | Mentor y tech lead | Al terminar cada componente o ante una decisión de diseño |
-| `data-platform-architect` | Arquitecto de plataformas | Antes de incorporar un servicio o patrón nuevo |
-| `databricks-quota-guard` | Verificador de cuotas y eficiencia | Antes de desplegar o correr jobs y pipelines |
-| `bundle-reviewer` | Verificador de despliegue y seguridad | Después de modificar bundles o workflows |
-| `data-quality-reviewer` | Verificador analítico | Al tocar ingesta, pipelines o SQL Gold |
-| `docs-evidence` | Verificador de documentación | Al cerrar cada sesión |
-| `interview-coach` | Entrenador de entrevistas | Al cerrar cada sprint o para simulacros |
-| `study-guide-writer` | Autor de la guía de estudio | Al cerrar cada sprint o al usar algo nuevo |
-
-**Rutina de cierre de cada sprint:** `docs-evidence` → `study-guide-writer` → `interview-coach` (modo "preparar sprint N").
-
-## Guía de estudio
-`docs/guia/index.html` es el cuaderno didáctico del proyecto: una ficha por servicio o concepto. Sólo se editan los arreglos de datos del script.
+## Subagentes (`.claude/agents/`)
+| Agente | Cuándo usarlo |
+|---|---|
+| `senior-data-engineer` | Al terminar un componente o ante una decisión de diseño |
+| `databricks-quota-guard` | Antes de desplegar o correr jobs y pipelines |
+| `data-quality-reviewer` | Al tocar ingesta, pipelines o SQL Gold |
+| `study-guide-writer` | Sólo cuando Belén pide actualizar `docs/guia/index.html` |
 
 ## Forma de trabajar con Belén
-Está aprendiendo Databricks mientras construye y se prepara para entrevistas técnicas. Al introducir un concepto nuevo: explicarlo en relación con el código, mencionar la alternativa descartada y por qué, y señalar la buena práctica que distingue un trabajo senior. Responder en español rioplatense.
+- **Construir y explicar, no evaluar**: implementar la tarea y explicar cada decisión relevante en pocas líneas (qué, por qué, alternativa descartada, buena práctica). Nada de cuestionarios ni simulacros de entrevista.
+- **Preguntar sólo si bloquea**: una sola pregunta, con la opción recomendada primero. Para lo demás, decidir, explicar y seguir.
+- Responder en español rioplatense.

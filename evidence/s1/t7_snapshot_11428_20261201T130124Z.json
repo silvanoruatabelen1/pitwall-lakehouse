@@ -1,0 +1,54 @@
+{
+ "session_key": 11428,
+ "taken_at": "20261201T130124Z",
+ "endpoints": {
+  "drivers": {
+   "status": 200,
+   "rows": 22,
+   "bytes": 9024,
+   "raw_sha256": "6bce439ab2556c7210ce9023d6083a6a022ef3446ff96e17901613e4e9e854ba",
+   "canonical_sha256": "541eea952f28d02cab6751f89ca48da1e8e957e356f6a3fff353d8fd0691696b",
+   "fetched_at": "2026-12-01T13:01:27+00:00"
+  },
+  "laps": {
+   "status": 200,
+   "rows": 1135,
+   "bytes": 555979,
+   "raw_sha256": "951d0b136f7dab28d3d400f1cf654f8525ccb1263478cd60191bfa3abb10d60f",
+   "canonical_sha256": "f389dd9469b418a356ca49ae8968202be4eca87be4439e50e58ee64c2f35ac99",
+   "fetched_at": "2026-12-01T13:01:30+00:00"
+  },
+  "stints": {
+   "status": 200,
+   "rows": 63,
+   "bytes": 9158,
+   "raw_sha256": "29dc25296560458b94b6fe14de363d74d3df0d95abf23029bdeb1b3c792cc533",
+   "canonical_sha256": "0b7e381f1cb9bf71bca6d1a950d5e909f7395417378d36d34abf64aafa5d0ed4",
+   "fetched_at": "2026-12-01T13:01:32+00:00"
+  },
+  "pit": {
+   "status": 200,
+   "rows": 41,
+   "bytes": 7489,
+   "raw_sha256": "25147b7332d5b352be04eabc9cf930d6448cbecfe94b8236f7944a032a895230",
+   "canonical_sha256": "ad80ba44253a232cbe6d89b2007ac329c84f89472cbe9eed4f6de28b1dec0aab",
+   "fetched_at": "2026-12-01T13:01:35+00:00"
+  },
+  "race_control": {
+   "status": 200,
+   "rows": 131,
+   "bytes": 34197,
+   "raw_sha256": "20245e2f9cf01391f176d04df86caa71dba8565b0d005a7b74025f5375cbb659",
+   "canonical_sha256": "cbb6d5c087929ad22864dab5af75890cfd0b5d88ae6b56a96fd53b8688b50547",
+   "fetched_at": "2026-12-01T13:01:37+00:00"
+  },
+  "weather": {
+   "status": 200,
+   "rows": 144,
+   "bytes": 31095,
+   "raw_sha256": "48885862cdde934e7be8ea99d46f08c0017cc2a070e2a703d9371ff59b6342c8",
+   "canonical_sha256": "983868611f0bd59e922ed7ad20a54661b971d7d0d77e513bbd62bfe237246718",
+   "fetched_at": "2026-12-01T13:01:40+00:00"
+  }
+ }
+}

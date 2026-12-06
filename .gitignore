@@ -25,3 +25,6 @@ data/
 
 # Claude Code
 .claude/settings.local.json
+
+# Caché local de OpenF1 (datos crudos)
+.cache/

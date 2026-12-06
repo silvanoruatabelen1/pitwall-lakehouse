@@ -1,0 +1,11 @@
+# Finales de línea: el repositorio guarda y entrega LF en todos los sistemas.
+# Sin esto, core.autocrlf=true en Windows deja archivos con CRLF y otros con LF,
+# y los diffs y los parches a archivos de texto se vuelven poco confiables.
+* text=auto eol=lf
+
+# Binarios: Git no debe convertirlos ni compararlos como texto.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gz binary
+*.zip binary

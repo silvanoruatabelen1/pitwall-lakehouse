@@ -1,6 +1,6 @@
 # SPEC-002: Orquestación
 
-**Versión:** 0.1 · **Estado:** borrador · **Relacionada con:** SPEC-000 (RF-11, RF-12, RNF-06), SPEC-001, SPEC-003
+**Versión:** 0.2 · **Estado:** borrador · **Relacionada con:** SPEC-000 (RF-11, RF-12, RNF-06), SPEC-001, SPEC-003
 
 ## 1. Propósito
 Coordinar extracción, carga Bronze, pipeline Silver y construcción de Gold, con reintentos, manejo de fallas y notificaciones.
@@ -10,9 +10,10 @@ Coordinar extracción, carga Bronze, pipeline Silver y construcción de Gold, co
 **No hace:** lógica de extracción o transformación (SPEC-001 y SPEC-003).
 
 ## 3. Disparo y parámetros
-- **Programado:** workflow de GitHub Actions semanal (lunes 12:00 UTC) [SUPUESTO: suficiente para carreras de fin de semana].
+- **Programado:** workflow de GitHub Actions semanal (lunes 12:00 UTC) [SUPUESTO: suficiente para carreras de fin de semana; ver la pregunta sobre el margen de 24 h en la sección 8].
 - **Manual:** `workflow_dispatch` con inputs `seasons`, `endpoints`, `force`, `run_databricks`.
-- Si la extracción terminó sin fallas y subió al menos un archivo nuevo (o `force`), el workflow ejecuta `databricks bundle run pitwall_job`.
+- Si la extracción terminó sin pares `FAILED` por falla transitoria y subió al menos un archivo nuevo (o `force`), el workflow ejecuta `databricks bundle run pitwall_job`.
+- Un par en estado `EMPTY` (404 de SPEC-001) dentro de su plazo de reintento no es una falla: no hace terminar la corrida con error ni impide disparar el Job. Aparece en el resumen del log como pendiente.
 
 ## 4. Flujo
 ```mermaid
@@ -49,6 +50,7 @@ sequenceDiagram
 | Paso | Error | Reintento | Si se agota |
 |---|---|---|---|
 | Extracción (por par) | 429 / 5xx / timeout | Backoff interno (SPEC-001) | Par `FAILED`; la corrida termina con error y no dispara el Job |
+| Extracción (por par) | 404 (`EMPTY`) | No se reintenta en la corrida; vuelve a pendiente en las corridas siguientes dentro del plazo de SPEC-001 | Dentro del plazo: no es falla y no bloquea el Job. Agotado el plazo en un endpoint obligatorio o en `sessions`: `FAILED` (ver la pregunta de la sección 8 sobre su efecto en el Job) |
 | Tarea bronze | Error transitorio | 2 reintentos | Falla el Job + correo |
 | Tarea silver | Error de pipeline | 1 reintento | Falla el Job + correo; Gold no se ejecuta |
 | Tarea gold | Error de SQL | Sin reintento (error lógico) | Falla + correo |
@@ -67,12 +69,16 @@ Regla: Gold nunca se recalcula sobre una Silver que falló, para no publicar res
 - **CA-03:** una falla inducida (endpoint inexistente o SQL inválido) genera correo con la tarea y el error.
 - **CA-04:** si Silver falla, Gold no se ejecuta.
 - **CA-05:** reprocesar una sola sesión con `force` no modifica datos de otras sesiones.
+- **CA-06:** una corrida con pares `EMPTY` dentro de su plazo y al menos un archivo nuevo termina con éxito y dispara el Job. Test con mocks del manifiesto. [Agregado en 0.2]
 
 ## 8. Supuestos y preguntas abiertas
 - [SUPUESTO] Frecuencia semanal.
+- [PREGUNTA] Efecto de un `FAILED` permanente. Con la regla "un par `FAILED` no dispara el Job", una sola sesión que agote el plazo sin datos en un endpoint obligatorio impediría el Job en todas las corridas siguientes, porque los pares no exitosos vuelven a ser pendientes. Recomendación: distinguir el `FAILED` transitorio (429, 5xx, timeout), que sigue bloqueando, del `FAILED` por agotamiento del plazo, que se informa en el resumen con un código de advertencia, marca la sesión como no procesable y no bloquea al resto. Decidir antes de implementar S2.
+- [PREGUNTA] Margen de 24 h frente al lunes 12:00 UTC. Una carrera de domingo termina alrededor de las 15:00 UTC, es decir unas 21 horas antes de esa ejecución; con un margen de 24 h quedaría excluida y se procesaría recién el lunes siguiente. Resolver con la medición de estabilización del 06/12/2026 (mover la ejecución a martes, o fijar un margen menor si los datos se estabilizan antes).
 - [PREGUNTA] ¿Conviene usar un disparador por llegada de archivos en el volumen en lugar de `bundle run` desde Actions? Evaluar disponibilidad en Free Edition.
 
 ## 9. Historial
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 29/11/2026 | Borrador inicial (versión Databricks) |
+| 0.2 | 04/12/2026 | Un 404 clasificado como `EMPTY` dentro de su plazo no cuenta como falla ni bloquea el Job (SPEC-001 v0.2); CA-06 agregado; se registran las preguntas sobre el `FAILED` permanente y sobre el margen de 24 h frente a la ejecución semanal |
