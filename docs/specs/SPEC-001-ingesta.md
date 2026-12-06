@@ -1,6 +1,6 @@
 # SPEC-001: Ingesta OpenF1 → volumen de Unity Catalog
 
-**Versión:** 0.2 · **Estado:** borrador · **Relacionada con:** SPEC-000 (RF-01 a RF-04, RNF-05), SPEC-002
+**Versión:** 0.3 · **Estado:** borrador · **Relacionada con:** SPEC-000 (RF-01 a RF-04, RNF-05), SPEC-002
 
 ## 1. Propósito
 Descubrir las sesiones de carrera y extraer cada endpoint hacia el volumen de landing sin modificar los datos, de forma idempotente y respetando el límite de tasa de la API.
@@ -20,7 +20,7 @@ Descubrir las sesiones de carrera y extraer cada endpoint hacia el volumen de la
 | Salida | Catálogos por temporada | JSON Lines gzip | `/Volumes/pitwall/raw/landing/openf1/endpoint=meetings/season=YYYY/part-0000.json.gz` (y `endpoint=sessions/...`) |
 | Salida | Manifiesto de control | JSON Lines | `/Volumes/pitwall/raw/landing/_control/manifest.jsonl` |
 
-El particionado empieza por `endpoint` porque Auto Loader lee un directorio por tabla Bronze. `meetings?session_key=N` responde 404 (medido en S1), por eso `meetings` y `sessions` se tratan como catálogos por temporada y no por sesión. La respuesta del descubrimiento se guarda como catálogo `sessions`.
+El particionado empieza por `endpoint` porque Auto Loader lee un directorio por tabla Bronze. `meetings?session_key=N` responde 404 (medido en S1), por eso `meetings` y `sessions` se tratan como catálogos por temporada y no por sesión. La respuesta del descubrimiento se guarda como catálogo `sessions`. Las URL se arman sólo desde plantillas validadas (módulo `ingestion/openf1_urls.py`): la API devuelve el mismo 404 byte a byte para "sin resultados" y para un filtro inválido, de modo que la distinción se hace antes de enviar la solicitud, no al interpretar la respuesta.
 
 ## 4. Comportamiento
 1. **Lock:** el workflow usa un grupo de concurrencia de GitHub Actions para que nunca corran dos ingestas a la vez.
@@ -32,14 +32,15 @@ El particionado empieza por `endpoint` porque Auto Loader lee un directorio por 
 7. **Registro:** agrega una línea al manifiesto con `session_key` (o `season` en catálogos), `endpoint`, `status` (`SUCCEEDED`, `EMPTY` o `FAILED`), `record_count`, `bytes`, `sha256`, `path`, `extracted_at`, `api_url`, `run_id`. El hash a registrar (crudo o canónico) se fija con el contrato de datos; en la muestra de S1 seis de seis re-descargas fueron idénticas.
 8. **Cierre:** sube el manifiesto actualizado y publica un resumen en el log del workflow.
 
-Volumen del backfill 2023–2025 calculado en S1: 426 solicitudes (70 sesiones × 6 endpoints + 6 catálogos), 17,8 minutos como mínimo a 2,5 s.
+Volumen del backfill 2023–2025 calculado en S1: 426 solicitudes (70 sesiones × 6 endpoints + 6 catálogos), 17,8 minutos como mínimo a 2,5 s. El tamaño comprimido de 2023–2025 es de unos 3,1 MB (medido con Python 3.11; con 3.14 la diferencia fue menor al 2 %).
 
 ## 5. Casos borde y fallas
 | Caso | Comportamiento esperado |
 |---|---|
-| Respuesta 404 ("sin resultados") | Estado `EMPTY`, no `SUCCEEDED`; no se sube archivo; vuelve a quedar pendiente en las corridas siguientes, hasta 3 corridas o 7 días desde el fin de la sesión [propuesta, sin medir]. Agotado el plazo: `FAILED` en endpoints obligatorios (`drivers`, `laps`, `stints`) y `EMPTY` confirmado en los demás (hay carreras sin filas en `pit` pese a tener vueltas de salida registradas) |
-| 404 por filtro inválido (por ejemplo `meetings?session_key=N`) | Mismo código que "sin resultados": el cliente sólo arma URLs desde plantillas validadas y un test de contrato fija el comportamiento |
+| Respuesta 404 ("sin resultados") | Estado `EMPTY`, no `SUCCEEDED`; no se sube archivo; vuelve a quedar pendiente en las corridas siguientes, hasta 3 corridas o 7 días desde el fin de la sesión [propuesta, sin medir; ver la pregunta sobre la cadencia en la sección 8]. Agotado el plazo: `FAILED` en el catálogo `sessions` y en los endpoints obligatorios (`drivers`, `laps`, `stints`) [criterio tomado del contrato de datos de S1; confirmar qué hacer con una temporada que todavía no tiene sesiones], y `EMPTY` confirmado en los demás (hay carreras sin filas en `pit` pese a tener vueltas de salida registradas) |
+| 404 por filtro inválido (por ejemplo `meetings?session_key=N`) | Mismo código y mismo cuerpo que "sin resultados": el cliente sólo arma URLs desde plantillas validadas y un test de contrato fija el comportamiento |
 | 200 con lista vacía | `SUCCEEDED` con `record_count = 0` [no observado en la muestra] |
+| Otro 4xx (distinto de 404 y 429) | `FAILED` con el cuerpo de la respuesta como motivo; no se reintenta [criterio del clasificador desarrollado en S1] |
 | 429 persistente | `FAILED` para ese par; la corrida continúa con los demás y termina con código de error si hubo fallas |
 | Respuesta no JSON o estructura inesperada | `FAILED` con motivo; no se sube archivo |
 | Falla al subir al volumen | `FAILED`; el archivo no queda registrado como exitoso |
@@ -49,10 +50,11 @@ Volumen del backfill 2023–2025 calculado en S1: 426 solicitudes (70 sesiones �
 
 ## 6. Requerimientos no funcionales específicos
 - Logs estructurados: `session_key`, `endpoint`, `status`, `record_count`, `duration_ms`, `attempts`.
-- Funciones puras (construcción de rutas, cálculo de pendientes, backoff) separadas de la entrada/salida, con tests.
+- Funciones puras (construcción de rutas y URL, clasificación de respuestas, cálculo de pendientes, backoff) separadas de la entrada/salida, con tests.
 - Secretos sólo por variables de entorno (`DATABRICKS_HOST`, `DATABRICKS_TOKEN`).
 - User-Agent identificable con la URL del repositorio, sin datos personales. Intervalo mínimo de 2,5 s; nunca se prueba el límite superándolo.
 - Tests de contrato con fixtures que fijan el comportamiento de la API ante 404 y ante filtros inválidos.
+- Entorno reproducible: Python 3.11, dependencias con hashes obligatorios y acciones de CI fijadas por SHA.
 
 ## 7. Criterios de aceptación
 - **CA-01:** ingestar una carrera produce un archivo por endpoint en la ruta especificada y una línea `SUCCEEDED` por endpoint (o `EMPTY` en los endpoints no obligatorios sin datos). Evidencia: listado del volumen y extracto del manifiesto.
@@ -61,19 +63,21 @@ Volumen del backfill 2023–2025 calculado en S1: 426 solicitudes (70 sesiones �
 - **CA-04:** una respuesta 404 se registra como `EMPTY` y no como error, y se reintenta dentro del plazo definido. Test.
 - **CA-05:** dos disparos simultáneos del workflow no corren en paralelo. Evidencia: configuración de concurrencia y captura.
 - **CA-06:** el backfill 2023–2025 (426 solicitudes) termina sin superar el límite de la API. Evidencia: log de la corrida.
-- **CA-07:** un test de contrato distingue "sin resultados" de "filtro inválido" con fixtures reales recortadas. [Agregado en 0.2]
+- **CA-07:** un test de contrato distingue "sin resultados" de "filtro inválido" con fixtures reales recortadas. Estado: implementado en S1 mediante la clasificación previa al envío (`ingestion/openf1_urls.py`, `tests/test_openf1_urls.py`); el reintento de CA-04 queda para S2.
 
 ## 8. Supuestos y preguntas abiertas
-- [VERIFICADO PARCIAL] Límite de OpenF1: el contrato cita 30 solicitudes por minuto; la página de documentación leída el 30/11/2026 no lo declara y una cifra igual aparece en una fuente de terceros, por lo que hay que confirmar la fuente. No hay cabeceras de tasa. En 93 intentos de S1 el máximo fue 25 en 60 s, sin 429.
-- [VERIFICADO EN LA MUESTRA] Una solicitud por (sesión, endpoint) devuelve los registros sin paginación: el informe de cierre de S1 no lista un hallazgo de truncamiento en 10 sesiones (confirmar en la sección correspondiente del contrato). Aparte, `laps` trae filas incompletas y vueltas faltantes (SPEC-003).
+- [VERIFICADO PARCIAL] Límite de OpenF1: el contrato cita 30 solicitudes por minuto; la página de documentación leída el 30/11/2026 y releída el 04/12/2026 no lo declara y una cifra igual aparece en una fuente de terceros, por lo que hay que confirmar la fuente (consulta directa a OpenF1, pendiente). No hay cabeceras de tasa. En 93 intentos de S1 el máximo fue 25 en 60 s, sin 429.
+- [NO VERIFICADO EN GENERAL] Ausencia de paginación o truncamiento: sólo hay indicios en `laps` (el informe de S1 no lista truncamiento en 10 sesiones, pero no se midió el tope de registros por endpoint). Mitigación en S2: el manifiesto guarda `record_count` y `sha256`, y la comparación entre re-descargas detecta cambios; un tope silencioso no se detectaría de otro modo. Aparte, `laps` trae filas incompletas y vueltas faltantes (SPEC-003).
 - [NO DETERMINADO] Plazo de estabilización de 24 h: el snapshot T0 se tomó unas 43 h después de la carrera; se mide con la carrera del 06/12/2026.
+- [PREGUNTA] Cadencia del reintento: con la ejecución semanal de SPEC-002, "3 corridas o 7 días" equivale en la práctica a unas dos oportunidades (el lunes siguiente y el posterior). Definir si el plazo se cuenta en corridas o en días, o si se agrega una segunda ejecución semanal, una vez medida la estabilización.
 - [SIN MEDIR] Con `force`, una fila borrada en la fuente podría conservarse en Silver; se resuelve reemplazando por la última extracción (diseñado, no probado).
 - [NO VERIFICADO] Un volumen se escribe subiendo el objeto completo, por eso el manifiesto se reescribe entero; confirmar contra la documentación de la Files API en S2.
 - [PREGUNTA] ¿Free Edition permite autenticación con principal de servicio o un token con expiración para CI en lugar de token personal? La federación de identidad de GitHub exige un principal de servicio en la cuenta y Free Edition no tiene consola de cuenta. Decidir con el ensayo y el ADR de CI.
-- [NOTA] Licencia de la fuente: CC BY-NC-SA 4.0 en el repositorio de OpenF1; alcance sobre los datos de la API no explícito (ver SPEC-000, sección 6).
+- [NOTA] Licencia de la fuente: CC BY-NC-SA 4.0 en el repositorio de OpenF1; alcance sobre los datos de la API no explícito (ver SPEC-000, sección 6). El tratamiento de las fixtures reales se decide en el ADR-003.
 
 ## 9. Historial
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 29/11/2026 | Borrador inicial (versión Databricks) |
 | 0.2 | 04/12/2026 | Incorpora hallazgos de S1 medidos el 01/12/2026 sobre 10 sesiones: 404 como `EMPTY` con reintento acotado (H1); `meetings` y `sessions` como catálogos por temporada (H2); filtro `session_name = 'Race'` y sesiones canceladas (H3); límite e intervalo de 2,5 s (H5); justificación de la extracción externa corregida tras verificar el acceso saliente (H13); `force` reemplaza por la última extracción (H14); CA-04 modificado y CA-07 agregado |
+| 0.3 | 04/12/2026 | Corrige incoherencias detectadas al cerrar el seguimiento de S1: la ausencia de paginación pasa de verificada a no verificada en general; `sessions` pasa a `FAILED` agotado el plazo, como en el contrato; se agrega el caso de otro 4xx; se documenta la clasificación previa al envío (plantillas de URL) y el estado de CA-07; se agrega la pregunta sobre la cadencia del reintento; se precisan el tamaño medido con Python 3.11 y el entorno reproducible |

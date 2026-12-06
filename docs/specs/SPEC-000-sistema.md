@@ -45,7 +45,7 @@ Proveer datos confiables y reproducibles de carreras de Fórmula 1 (2023 en adel
 | RNF-07 | Trazabilidad | Toda fila de Bronze y Silver se puede rastrear hasta el archivo de origen. | Columnas de linaje |
 | RNF-08 | Calidad | Cada regla del contrato tiene implementación y test; la cuarentena se reporta por motivo. | Tests + reporte de calidad |
 | RNF-09 | Mantenibilidad | Lógica de negocio en funciones puras testeables; decisiones en ADR. | Tests de transformación |
-| RNF-10 | Honestidad | README y documentación sólo afirman resultados con evidencia enlazada. | Revisión `docs-evidence` |
+| RNF-10 | Honestidad | README y documentación sólo afirman resultados con evidencia enlazada. | Revisión manual al cerrar cada bloque |
 
 ## 6. Restricciones
 Databricks Free Edition (uso no comercial, sólo serverless, acceso saliente a una lista de dominios no publicada; el acceso a OpenF1 desde serverless se verificó el 01/12/2026 con una solicitud en un workspace). Fuente sin SLA. Dedicación de 6–10 horas semanales.

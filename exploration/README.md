@@ -2,7 +2,7 @@
 
 Herramientas para medir la fuente y escribir el [contrato de datos](../docs/data_contract.md). No son el extractor de SPEC-001, que todavía no existe. Lo único de `ingestion/` hasta ahora es `openf1_urls.py` (plantillas de URL y clasificación de respuestas, con su [test de contrato del 404](../tests/test_openf1_urls.py)); el cliente de esta carpeta no lo usa.
 
-Al reejecutar `run_s1.py` se reescriben `evidence/s1/`, las fixtures y las tablas de campos del contrato (ver [ADR-001](../docs/decisions/ADR-001-exploracion-openf1.md)). Con Python 3.11 los tamaños gzip de T6 se miden con la versión del CI; con otra versión pueden variar unos pocos por ciento.
+Al reejecutar `run_s1.py` se reescriben `evidence/s1/`, las fixtures y las tablas de campos del contrato. Con Python 3.11 los tamaños gzip de T6 se miden con la versión del CI; con otra versión pueden variar unos pocos por ciento.
 
 | Archivo | Responsabilidad |
 |---|---|

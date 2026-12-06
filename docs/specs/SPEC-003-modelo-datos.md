@@ -1,6 +1,6 @@
 # SPEC-003: Modelo de datos (Bronze, Silver y Gold)
 
-**Versión:** 0.2 · **Estado:** borrador · **Relacionada con:** SPEC-000 (RF-05 a RF-10, RNF-07, RNF-08), contrato de datos
+**Versión:** 0.3 · **Estado:** borrador · **Relacionada con:** SPEC-000 (RF-05 a RF-10, RNF-07, RNF-08), contrato de datos
 
 > Los nombres de campos de OpenF1 se contrastaron en S1 sobre una muestra de 10 sesiones elegidas para cubrir casos de borde (contrato de datos, sección 5); no garantizan el resto de las carreras. Lo que no se midió sigue marcado [SUPUESTO].
 
@@ -65,7 +65,7 @@ erDiagram
 | DQ-04 | `compound` en SOFT, MEDIUM, HARD, INTERMEDIATE, WET | Advertencia |
 | DQ-05 | Rangos de stints sin solapamiento por piloto | Advertencia (consulta de control) |
 | DQ-06 | Integridad referencial: toda vuelta tiene piloto y sesión | Bloqueante: a cuarentena |
-| DQ-07 | Cobertura de `pit` por carrera: sesión con vueltas de salida registradas y sin filas en `pit` [agregada en 0.2] | Advertencia (reporte de cobertura) |
+| DQ-07 | Cobertura de `pit` por carrera: sesión con vueltas de salida registradas y sin filas en `pit` [agregada en 0.2; en el contrato de datos figura como DQ-10, ver la pregunta de la sección 9] | Advertencia (reporte de cobertura) |
 
 ## 7. Carga
 - Bronze: Auto Loader con checkpoint; cada archivo se procesa una sola vez.
@@ -85,9 +85,11 @@ erDiagram
 - [RESUELTO PARCIALMENTE] Períodos de auto de seguridad: en `race_control` el auto de seguridad virtual aparece con dos vocabularios distintos y hay períodos sin cierre; se resuelven con reglas por mensaje, a implementar y testear en S5.
 - [PREGUNTA] Corrección por combustible: valor fijo o estimado. Registrar en ADR.
 - [PREGUNTA] Alternativa para carreras sin filas en `pit`: derivar paradas de `stints` y `laps`.
+- [PREGUNTA] Numeración de las expectativas: la cobertura de `pit` es DQ-07 en esta SPEC y DQ-10 en el contrato de datos. La SPEC manda, pero antes de renumerar hay que comparar las reglas DQ-07 a DQ-10 del contrato con esta tabla, porque el contrato puede tener reglas que la SPEC no recoge. Hasta reconciliar, las reglas se citan por su descripción además de por su id.
 
 ## 10. Historial
 | Versión | Fecha | Cambio |
 |---|---|---|
 | 0.1 | 29/11/2026 | Borrador inicial (versión Databricks) |
 | 0.2 | 04/12/2026 | Incorpora hallazgos de S1 medidos el 01/12/2026 sobre 10 sesiones: `lane_duration` en lugar de `pit_duration` (H6); definición de salida de boxes y pasos largos o bajo bandera roja (H7, H9); cobertura de `pit` y DQ-07 (H8); reglas del auto de seguridad virtual (H10); granularidad de `laps` como vuelta registrada (H11); `rainfall` booleano (H12); reemplazo por la última extracción con `force` (H14) |
+| 0.3 | 04/12/2026 | Se registra la discrepancia de numeración entre DQ-07 de la SPEC y DQ-10 del contrato y se agrega la pregunta para reconciliarlas; sin cambios de comportamiento |
