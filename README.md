@@ -12,7 +12,7 @@ Proyecto para responder esas preguntas con un lakehouse en Databricks y datos p�
 |---|---|---|
 | Plataformas y repositorio (S0) | Implementado | [Catálogo y esquemas](evidence/s0-02-show-schemas.png), [volumen](evidence/s0-03-volumen-landing.png), [CI](evidence/s0-04-ci-verde.png) |
 | Exploración y contrato de datos (S1) | Implementado sobre una muestra de 10 sesiones | [Contrato de datos](docs/data_contract.md), [acceso saliente desde serverless](evidence/s1/egress_test_serverless_openf1_2026-12-01.png) |
-| Extractor en GitHub Actions → volumen (S2) | Previsto. Existe una pieza previa: `ingestion/openf1_urls.py` con su test | [Test](tests/test_openf1_urls.py) |
+| Extractor en GitHub Actions → volumen (S2) | En curso. Implementado y probado con mocks (182 tests). Corrida **local** real de una carrera (Sakhir 2024, `session_key=9472`) hasta el volumen: 8 de 8 en `SUCCEEDED`, hash crudo y canónico iguales a los de S1 (comparación manual, no archivada) y una reejecución con 0 solicitudes a la API. El workflow `ingest.yml` **no se ejecutó en Actions todavía**: sólo está en la rama `s2-extractor` | [Listado del volumen](evidence/s2/volumen_landing.txt), [manifiesto](evidence/s2/manifest_9472.jsonl), [reejecución](evidence/s2/reejecucion_9472.jsonl), [tests](tests/test_extractor_run.py) |
 | Bronze con Auto Loader (S3) | Previsto | — |
 | Silver con Lakeflow y expectativas (S4) | Previsto | — |
 | Gold: pérdida en boxes y degradación (S5) | Previsto | — |
@@ -29,7 +29,7 @@ uv pip install --no-deps -e .
 .venv\Scripts\python -m pytest
 ```
 
-`requirements-dev.txt` fija las versiones exactas con hash. Se regenera con `uv pip compile pyproject.toml --extra dev --python-version 3.11 --universal --generate-hashes -o requirements-dev.txt`. Las acciones del workflow están fijadas por SHA de commit.
+`requirements-dev.txt` fija las versiones exactas con hash. Se regenera con `uv pip compile pyproject.toml --extra dev --python-version 3.11 --universal --generate-hashes -o requirements-dev.txt`. `requirements.txt` fija sólo las de ejecución (lo usa el workflow de ingesta) y se regenera igual, sin `--extra dev`. Las acciones del workflow están fijadas por SHA de commit.
 
 ## Documentación
 - [Contrato de datos](docs/data_contract.md) y [exploración de OpenF1](exploration/README.md)
