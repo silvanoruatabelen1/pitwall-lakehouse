@@ -13,7 +13,7 @@ Descubrir las sesiones de carrera y extraer cada endpoint hacia el volumen de la
 ## 3. Entradas y salidas
 | | Descripción | Formato | Ubicación |
 |---|---|---|---|
-| Entrada | Parámetros: `seasons`, `endpoints`, `force`. El filtro de sesión es fijo: `session_name = 'Race'` | Inputs del workflow / argumentos CLI | GitHub Actions |
+| Entrada | Parámetros: `seasons`, `session_keys` (opcional), `endpoints`, `dry_run`, `force`. El filtro de sesión es fijo: `session_name = 'Race'` | Inputs del workflow / argumentos CLI | GitHub Actions |
 | Entrada | Respuestas por sesión (drivers, laps, stints, pit, race_control, weather) | JSON | `https://api.openf1.org/v1/<endpoint>?session_key=N` |
 | Entrada | Catálogos por temporada (meetings, sessions) | JSON | `https://api.openf1.org/v1/<endpoint>?year=YYYY` |
 | Salida | Datos crudos por sesión | JSON Lines gzip | `/Volumes/pitwall/raw/landing/openf1/endpoint=X/season=YYYY/session_key=N/part-0000.json.gz` |
@@ -29,7 +29,7 @@ El particionado empieza por `endpoint` porque Auto Loader lee un directorio por 
 4. **Pendientes:** para cada (sesión, endpoint por sesión) y cada (temporada, catálogo), es pendiente si no figura como `SUCCEEDED` en el manifiesto, si figura como `EMPTY` dentro del plazo de reintento (sección 5), o siempre si `force=true`. El catálogo `meetings` de una temporada vuelve a quedar pendiente cuando aparece una sesión nueva de esa temporada.
 5. **Extracción:** por cada pendiente, consulta el endpoint. Intervalo mínimo de 2,5 s entre solicitudes, secuencial (el límite de 30 solicitudes por minuto es el que cita el contrato de datos; fuente a confirmar y sin cabeceras de tasa). Ante 429 o 5xx reintenta con backoff exponencial y jitter (base 1 s, máximo 5 intentos). Un 404 no se reintenta dentro de la corrida.
 6. **Escritura:** si hay datos, escribe el JSON Lines gzip en un archivo local, calcula sha256 y cantidad de registros, y lo sube al volumen en su ruta final (subida única por archivo; Auto Loader sólo ve archivos completos). Si la respuesta es 404 no se sube archivo.
-7. **Registro:** agrega una línea al manifiesto con `session_key` (o `season` en catálogos), `endpoint`, `status` (`SUCCEEDED`, `EMPTY` o `FAILED`), `record_count`, `bytes`, `sha256`, `path`, `extracted_at`, `api_url`, `run_id`. El hash a registrar (crudo o canónico) se fija con el contrato de datos; en la muestra de S1 seis de seis re-descargas fueron idénticas.
+7. **Registro:** agrega una línea al manifiesto con `session_key` (o `season` en catálogos), `endpoint`, `season`, `status` (`SUCCEEDED`, `EMPTY` o `FAILED`), `record_count`, `bytes` (del archivo subido), `sha256` (del cuerpo crudo), `path`, `extracted_at`, `api_url`, `run_id`, `reason`. El hash a registrar (crudo o canónico) se fija con el contrato de datos; en la muestra de S1 seis de seis re-descargas fueron idénticas.
 8. **Cierre:** sube el manifiesto actualizado y publica un resumen en el log del workflow.
 
 Volumen del backfill 2023–2025 calculado en S1: 426 solicitudes (70 sesiones × 6 endpoints + 6 catálogos), 17,8 minutos como mínimo a 2,5 s. El tamaño comprimido de 2023–2025 es de unos 3,1 MB (medido con Python 3.11; con 3.14 la diferencia fue menor al 2 %).
