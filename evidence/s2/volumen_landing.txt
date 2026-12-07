@@ -1,0 +1,10 @@
+# Listado recursivo de /Volumes/pitwall/raw/landing tras la corrida de la sesión 9472 (bytes, modificación UTC, ruta)
+     3545  2026-12-07T13:00:38+00:00  /Volumes/pitwall/raw/landing/_control/manifest.jsonl
+     1536  2026-12-07T13:00:25+00:00  /Volumes/pitwall/raw/landing/openf1/endpoint=drivers/season=2024/session_key=9472/part-0000.json.gz
+    36832  2026-12-07T13:00:28+00:00  /Volumes/pitwall/raw/landing/openf1/endpoint=laps/season=2024/session_key=9472/part-0000.json.gz
+     2457  2026-12-07T13:00:22+00:00  /Volumes/pitwall/raw/landing/openf1/endpoint=meetings/season=2024/part-0000.json.gz
+      783  2026-12-07T13:00:32+00:00  /Volumes/pitwall/raw/landing/openf1/endpoint=pit/season=2024/session_key=9472/part-0000.json.gz
+     1776  2026-12-07T13:00:35+00:00  /Volumes/pitwall/raw/landing/openf1/endpoint=race_control/season=2024/session_key=9472/part-0000.json.gz
+     1338  2026-12-07T13:00:20+00:00  /Volumes/pitwall/raw/landing/openf1/endpoint=sessions/season=2024/part-0000.json.gz
+      543  2026-12-07T13:00:30+00:00  /Volumes/pitwall/raw/landing/openf1/endpoint=stints/season=2024/session_key=9472/part-0000.json.gz
+     2015  2026-12-07T13:00:37+00:00  /Volumes/pitwall/raw/landing/openf1/endpoint=weather/season=2024/session_key=9472/part-0000.json.gz
