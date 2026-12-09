@@ -15,7 +15,7 @@ from ingestion.openf1_urls import SESSION_ENDPOINTS, Outcome, build_url
 LANDING_ROOT = "/Volumes/pitwall/raw/landing"
 MANIFEST_PATH = f"{LANDING_ROOT}/_control/manifest.jsonl"
 
-STABILIZATION = timedelta(hours=24)  # [SUPUESTO] SPEC-001 §4.3: sin medir (carrera 11436)
+STABILIZATION = timedelta(hours=24)  # SPEC-001 §4.3: estable entre ~20 h y ~69 h (carrera 11436)
 RETRY_WINDOW = timedelta(days=7)  # [propuesta sin medir] SPEC-001 §5
 MAX_EMPTY_RUNS = 3
 # Un 404 en estos endpoints no es un vacío legítimo: agotado el plazo es FAILED (SPEC-001 §5).

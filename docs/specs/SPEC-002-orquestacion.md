@@ -10,7 +10,7 @@ Coordinar extracción, carga Bronze, pipeline Silver y construcción de Gold, co
 **No hace:** lógica de extracción o transformación (SPEC-001 y SPEC-003).
 
 ## 3. Disparo y parámetros
-- **Programado:** workflow de GitHub Actions semanal (lunes 12:00 UTC) [SUPUESTO: suficiente para carreras de fin de semana; ver la pregunta sobre el margen de 24 h en la sección 8].
+- **Programado:** workflow de GitHub Actions semanal, martes 12:00 UTC (una carrera de domingo queda a unas 45 h de su fin; ver el margen de 24 h en la sección 8). Diseñado, sin implementar: `ingest.yml` sólo tiene `workflow_dispatch`.
 - **Manual:** `workflow_dispatch` con inputs `seasons`, `endpoints`, `force`, `run_databricks`.
 - Si la extracción terminó sin pares `FAILED` por falla transitoria y subió al menos un archivo nuevo (o `force`), el workflow ejecuta `databricks bundle run pitwall_job`.
 - Un par en estado `EMPTY` (404 de SPEC-001) dentro de su plazo de reintento no es una falla: no hace terminar la corrida con error ni impide disparar el Job. Aparece en el resumen del log como pendiente.
@@ -74,7 +74,8 @@ Regla: Gold nunca se recalcula sobre una Silver que falló, para no publicar res
 ## 8. Supuestos y preguntas abiertas
 - [SUPUESTO] Frecuencia semanal.
 - [PREGUNTA] Efecto de un `FAILED` permanente. Con la regla "un par `FAILED` no dispara el Job", una sola sesión que agote el plazo sin datos en un endpoint obligatorio impediría el Job en todas las corridas siguientes, porque los pares no exitosos vuelven a ser pendientes. Recomendación: distinguir el `FAILED` transitorio (429, 5xx, timeout), que sigue bloqueando, del `FAILED` por agotamiento del plazo, que se informa en el resumen con un código de advertencia, marca la sesión como no procesable y no bloquea al resto. Decidir antes de implementar S2.
-- [PREGUNTA] Margen de 24 h frente al lunes 12:00 UTC. Una carrera de domingo termina alrededor de las 15:00 UTC, es decir unas 21 horas antes de esa ejecución; con un margen de 24 h quedaría excluida y se procesaría recién el lunes siguiente. Resolver con la medición de estabilización del 06/12/2026 (mover la ejecución a martes, o fijar un margen menor si los datos se estabilizan antes).
+- [MEDIDO] Estabilización de los datos de una carrera (Yas Marina, `session_key=11436`, fin 06/12/2026 15:00 UTC según `date_end`). Dos snapshots de `drivers`, `laps`, `stints`, `pit`, `race_control` y `weather`, a ~20 h (07/12 11:26 UTC) y a ~69 h (09/12 12:31 UTC): los seis endpoints dan las mismas filas, el mismo hash crudo y el mismo hash canónico (`evidence/s1/t7_*`). Alcance: una sola carrera y ninguna medición antes de las 20 h; no se sabe si se estabilizan antes, y 24 h es un margen elegido, no un mínimo medido.
+- [DECIDIDO] Sólo se extraen sesiones con al menos 24 h desde su fin, y el cron pasa al martes 12:00 UTC. El filtro de 24 h ya está en el extractor (SPEC-001 §4.3, `ingestion/plan.py`); el cron no está implementado.
 - [PREGUNTA] ¿Conviene usar un disparador por llegada de archivos en el volumen en lugar de `bundle run` desde Actions? Evaluar disponibilidad en Free Edition.
 
 ## 9. Historial
