@@ -6,11 +6,11 @@
 
 ## 1. Principios
 - Raw: archivos originales en el volumen. Bronze: una tabla Delta por endpoint, con los registros tal como llegan más linaje. Silver: una tabla por entidad con granularidad explícita, tipada y deduplicada. Gold: tablas analíticas por pregunta.
-- Linaje en Bronze y Silver: `_source_file` (de `_metadata.file_path`), `_ingested_at`; en Silver además `_processed_at`.
+- Linaje en Bronze y Silver: `_source_file` (de `_metadata.file_path`), `_ingested_at` y `_file_modified_at` (de `_metadata.file_modification_time`); en Silver además `_processed_at`.
 - Formato Delta Lake; esquemas `pitwall.bronze`, `pitwall.silver`, `pitwall.gold`.
 
 ## 2. Bronze
-Una tabla por endpoint (`bronze.laps`, `bronze.stints`, …), cargada con Auto Loader (`cloudFiles`, formato JSON) en modo `availableNow`, con inferencia de esquema y columna de rescate (`_rescued_data`) para campos inesperados. Granularidad: un registro de la API.
+Una tabla por endpoint (`bronze.laps`, `bronze.stints`, …), cargada con Auto Loader (`cloudFiles`, formato JSON) en modo `availableNow`, con inferencia de tipos. Un campo nuevo se agrega como columna (`addNewColumns`: el stream falla una vez y el reintento continúa); `_rescued_data` recibe los valores cuyo tipo no coincide con el de la columna. De la ruta sólo se toma `season`; `session_key` sale del contenido. Granularidad: un registro de la API.
 
 ## 3. Silver
 | Tabla | Granularidad (una fila es...) | Clave | Campos principales |

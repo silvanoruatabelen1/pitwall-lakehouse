@@ -1,0 +1,198 @@
+{
+  "spark_version": "4.2.0",
+  "real_laps": {
+    "run": {
+      "ok": true,
+      "input_rows": 26629
+    },
+    "rows": 26629,
+    "schema": {
+      "date_start": "string",
+      "driver_number": "bigint",
+      "duration_sector_1": "double",
+      "duration_sector_2": "double",
+      "duration_sector_3": "double",
+      "i1_speed": "bigint",
+      "i2_speed": "bigint",
+      "is_pit_out_lap": "boolean",
+      "lap_duration": "double",
+      "lap_number": "bigint",
+      "meeting_key": "bigint",
+      "segments_sector_1": "array<bigint>",
+      "segments_sector_2": "array<bigint>",
+      "segments_sector_3": "array<bigint>",
+      "session_key": "bigint",
+      "st_speed": "bigint",
+      "season": "int",
+      "_rescued_data": "string",
+      "_source_file": "string",
+      "_file_modified_at": "timestamp"
+    },
+    "rescued": 0,
+    "lineage_nulls": 0,
+    "session_key_mismatch": 0,
+    "rerun": {
+      "ok": true,
+      "input_rows": 0
+    },
+    "after": {
+      "rows": 26629,
+      "schema": {
+        "date_start": "string",
+        "driver_number": "bigint",
+        "duration_sector_1": "double",
+        "duration_sector_2": "double",
+        "duration_sector_3": "double",
+        "i1_speed": "bigint",
+        "i2_speed": "bigint",
+        "is_pit_out_lap": "boolean",
+        "lap_duration": "double",
+        "lap_number": "bigint",
+        "meeting_key": "bigint",
+        "segments_sector_1": "array<bigint>",
+        "segments_sector_2": "array<bigint>",
+        "segments_sector_3": "array<bigint>",
+        "session_key": "bigint",
+        "st_speed": "bigint",
+        "season": "int",
+        "_rescued_data": "string",
+        "_source_file": "string",
+        "_file_modified_at": "timestamp"
+      },
+      "rescued": 0,
+      "lineage_nulls": 0
+    }
+  },
+  "real_race_control": {
+    "run": {
+      "ok": true,
+      "input_rows": 2174
+    },
+    "rows": 2174,
+    "schema": {
+      "category": "string",
+      "date": "string",
+      "driver_number": "bigint",
+      "flag": "string",
+      "lap_number": "bigint",
+      "meeting_key": "bigint",
+      "message": "string",
+      "qualifying_phase": "string",
+      "scope": "string",
+      "sector": "bigint",
+      "session_key": "bigint",
+      "season": "int",
+      "_rescued_data": "string",
+      "_source_file": "string",
+      "_file_modified_at": "timestamp"
+    },
+    "rescued": 0,
+    "lineage_nulls": 0,
+    "session_key_mismatch": 0,
+    "rerun": {
+      "ok": true,
+      "input_rows": 0
+    },
+    "after": {
+      "rows": 2174,
+      "schema": {
+        "category": "string",
+        "date": "string",
+        "driver_number": "bigint",
+        "flag": "string",
+        "lap_number": "bigint",
+        "meeting_key": "bigint",
+        "message": "string",
+        "qualifying_phase": "string",
+        "scope": "string",
+        "sector": "bigint",
+        "session_key": "bigint",
+        "season": "int",
+        "_rescued_data": "string",
+        "_source_file": "string",
+        "_file_modified_at": "timestamp"
+      },
+      "rescued": 0,
+      "lineage_nulls": 0
+    }
+  },
+  "overlap_both": {
+    "run": {
+      "ok": true,
+      "input_rows": 1
+    },
+    "rows": 1,
+    "schema": {
+      "session_key": "int",
+      "v": "bigint",
+      "season": "int",
+      "_rescued_data": "string",
+      "_source_file": "string",
+      "_file_modified_at": "timestamp"
+    },
+    "rescued": 0,
+    "lineage_nulls": 0,
+    "session_key_value": "111",
+    "rescued_value": null
+  },
+  "overlap_season_only": {
+    "run": {
+      "ok": true,
+      "input_rows": 1
+    },
+    "rows": 1,
+    "schema": {
+      "session_key": "bigint",
+      "v": "bigint",
+      "season": "int",
+      "_rescued_data": "string",
+      "_source_file": "string",
+      "_file_modified_at": "timestamp"
+    },
+    "rescued": 0,
+    "lineage_nulls": 0,
+    "session_key_value": "222",
+    "rescued_value": null
+  },
+  "evolution": {
+    "first": {
+      "ok": true,
+      "input_rows": 1
+    },
+    "new_column": {
+      "ok": false,
+      "unknown_field": true,
+      "error": "[STREAM_FAILED] Query [id = d14ac379-c6e9-4feb-bbaa-bcaed5a62771, runId = 2829ca9e-0f0f-4425-b943-0f1741bc08a3] terminated with exception: [UNKNOWN_FIELD_EXCEPTION.NEW_FIELDS_IN_RECORD_WITH_FILE_PATH] Encountered unknown fields during parsing: {\"nueva\":\"x\"}, which can be fixed by an automatic retry:"
+    },
+    "restart": {
+      "ok": true,
+      "input_rows": 1
+    },
+    "type_mismatch": {
+      "ok": true,
+      "input_rows": 1
+    },
+    "rows": [
+      {
+        "v": 1,
+        "nueva": null,
+        "_rescued_data": null
+      },
+      {
+        "v": 2,
+        "nueva": "x",
+        "_rescued_data": null
+      },
+      {
+        "v": null,
+        "nueva": "y",
+        "_rescued_data": "{\"v\":1.5,\"_file_path\":\"/Volumes/pitwall/bronze/s3_probe_tmp/synth/evolution/season=2024/c.json.gz\"}"
+      }
+    ]
+  },
+  "task": {
+    "attempts": 1,
+    "result_state": "FAILED",
+    "error": "ERROR: Some streams terminated before this command could finish!"
+  }
+}

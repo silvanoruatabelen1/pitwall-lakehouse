@@ -1,0 +1,36 @@
+resources:
+  volumes:
+    # Checkpoints y esquemas de Auto Loader. Aparte de raw.landing, que es inmutable.
+    autoloader_state:
+      catalog_name: pitwall
+      schema_name: bronze
+      name: autoloader_state
+      volume_type: MANAGED
+      comment: Estado de Auto Loader (checkpoint y schemaLocation por endpoint)
+      lifecycle:
+        # Borrarlo haría que la siguiente corrida cargue todo de nuevo y duplique Bronze.
+        prevent_destroy: true
+
+  jobs:
+    pitwall_job:
+      name: pitwall_job
+      max_concurrent_runs: 1 # un solo escritor por checkpoint
+      queue:
+        enabled: true
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName} # se resuelve al desplegar, no queda en el repo
+      tasks:
+        - task_key: bronze
+          # Sin clúster declarado: la tarea corre en serverless.
+          notebook_task:
+            notebook_path: ../pipelines/bronze_ingest.py
+            base_parameters:
+              src_path: ${workspace.file_path}/src
+              landing_path: /Volumes/pitwall/raw/landing/openf1
+              state_path: ${resources.volumes.autoloader_state.volume_path}
+              target_schema: pitwall.bronze
+          max_retries: 2 # SPEC-002 §5
+          # Sin esto serverless suma sus propios reintentos a los dos declarados.
+          disable_auto_optimization: true
+          timeout_seconds: 1800

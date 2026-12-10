@@ -1,0 +1,19 @@
+# Databricks Asset Bundle del proyecto. S3 define sólo Bronze; S6 lo extiende.
+# El host no va acá: localmente sale del perfil de la CLI (-p) y en CI de DATABRICKS_HOST.
+bundle:
+  name: pitwall-lakehouse
+
+include:
+  - resources/*.yml
+
+# Sólo se sube al workspace lo que el job ejecuta.
+sync:
+  paths:
+    - pipelines
+    - src
+
+targets:
+  # Sin `mode: development`: ese modo antepone un prefijo por usuario a los nombres de los
+  # recursos, y con un solo workspace y una sola persona no aporta.
+  dev:
+    default: true

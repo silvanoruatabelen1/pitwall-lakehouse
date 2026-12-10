@@ -16,6 +16,10 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
 
+[tool.ruff.lint.per-file-ignores]
+# Los notebooks reciben `spark` y `dbutils` del entorno e importan después de ajustar sys.path.
+"pipelines/*.py" = ["F821", "E402"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
