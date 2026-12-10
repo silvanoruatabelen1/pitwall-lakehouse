@@ -1,6 +1,7 @@
 """Corrida completa del extractor con API y volumen falsos (SPEC-001 §7: CA-01, CA-02, CA-04)."""
 
 import json
+import re
 from datetime import timedelta
 
 import pytest
@@ -46,9 +47,17 @@ def routes(catalog=None, key=KEY, **overrides):
     return table | {url(name, key): queue for name, queue in overrides.items()}
 
 
-def part(endpoint, key=KEY, suffix="0000"):
+def part(endpoint, key=KEY, run_id="run-1"):
     folder = f"endpoint={endpoint}/season={SEASON}/session_key={key}"
-    return f"{LANDING_ROOT}/openf1/{folder}/part-{suffix}.json.gz"
+    return f"{LANDING_ROOT}/openf1/{folder}/part-{run_id}.json.gz"
+
+
+def catalog_part(endpoint, run_id="run-1"):
+    return f"{LANDING_ROOT}/openf1/endpoint={endpoint}/season={SEASON}/part-{run_id}.json.gz"
+
+
+def data_writes(store):
+    return [path for path in store.writes if path != MANIFEST_PATH]
 
 
 def execute(table, store, run_id="run-1", clock=lambda: NOW, **options):
@@ -76,12 +85,8 @@ def test_una_carrera_produce_un_archivo_por_endpoint_y_una_linea_succeeded_cada_
     assert code == 0
     for name in SESSION_ENDPOINTS:
         assert from_jsonl_gz(store.files[part(name)]) == rows(name)
-    assert (
-        f"{LANDING_ROOT}/openf1/endpoint=meetings/season={SEASON}/part-0000.json.gz" in store.files
-    )
-    assert (
-        f"{LANDING_ROOT}/openf1/endpoint=sessions/season={SEASON}/part-0000.json.gz" in store.files
-    )
+    assert catalog_part("meetings") in store.files
+    assert catalog_part("sessions") in store.files
     lines = manifest(store)
     assert [e.status for e in lines] == ["SUCCEEDED"] * 8
     assert {e.endpoint for e in lines} == {*SESSION_ENDPOINTS, "meetings", "sessions"}
@@ -99,7 +104,7 @@ def test_el_manifiesto_registra_conteo_hash_ruta_y_origen(store):
     body = json.dumps(rows("laps")).encode()
     assert (laps.season, laps.session_key, laps.record_count) == (SEASON, KEY, 3)
     assert laps.sha256 == sha256_hex(body)
-    assert laps.path == part("laps") and laps.bytes == len(store.files[laps.path])
+    assert laps.path == part("laps", run_id="77-1") and laps.bytes == len(store.files[laps.path])
     assert (laps.api_url, laps.run_id, laps.extracted_at) == (url("laps"), "77-1", NOW.isoformat())
 
 
@@ -168,13 +173,12 @@ def test_una_sesion_nueva_trae_sus_endpoints_y_vuelve_a_pedir_meetings(store):
 
 
 def test_si_el_catalogo_guardado_desaparecio_del_volumen_se_vuelve_a_descubrir_y_a_escribir(store):
-    catalog_path = f"{LANDING_ROOT}/openf1/endpoint=sessions/season={SEASON}/part-0000.json.gz"
     execute(routes(), store)
-    del store.files[catalog_path]
+    del store.files[catalog_part("sessions")]
     _, session, _ = execute(
         {SESSIONS_URL: [ok([session_record(KEY, end=END)])]}, store, run_id="r2"
     )
-    assert session.calls == [SESSIONS_URL] and catalog_path in store.files
+    assert session.calls == [SESSIONS_URL] and catalog_part("sessions", "r2") in store.files
     assert [e.endpoint for e in manifest(store)].count("sessions") == 2
 
 
@@ -267,7 +271,7 @@ def test_force_vuelve_a_extraer_con_un_archivo_nuevo_por_corrida(store):
     execute(routes(), store)
     code, session, _ = execute(routes(), store, run_id="run-2", force=True)
     assert code == 0 and len(session.calls) == 8
-    assert part("laps") in store.files and part("laps", suffix="run-2") in store.files
+    assert part("laps") in store.files and part("laps", run_id="run-2") in store.files
     assert manifest(store)[-1].run_id == "run-2" and len(manifest(store)) == 16
 
 
@@ -275,6 +279,55 @@ def test_force_tambien_vuelve_a_pedir_el_catalogo_de_sesiones(store):
     execute(routes(), store)
     _, session, _ = execute(routes(), store, run_id="run-2", force=True)
     assert session.calls[0] == SESSIONS_URL
+
+
+# --- ningún archivo se pisa: toda escritura lleva el sufijo de su corrida ---
+def paths_of(store, endpoint):
+    return [e.path for e in manifest(store) if e.endpoint == endpoint]
+
+
+def test_un_catalogo_que_cambia_va_a_otro_archivo_y_el_anterior_queda_intacto(store):
+    execute(routes(), store)
+    first = dict(store.files)
+    new_key = KEY + 1
+    catalog = [session_record(KEY, end=END), session_record(new_key, end=END + timedelta(days=1))]
+    table = routes(catalog, key=new_key)
+    table[MEETINGS_URL] = [ok([{"meeting_key": 1}, {"meeting_key": 2}])]
+    later = NOW + timedelta(days=1)
+    execute(table, store, run_id="run-2", clock=lambda: later, session_keys=())
+    for name in ("sessions", "meetings"):
+        old, new = catalog_part(name), catalog_part(name, "run-2")
+        assert paths_of(store, name) == [old, new]
+        assert store.files[old] == first[old] and len(from_jsonl_gz(store.files[new])) == 2
+    assert len(data_writes(store)) == len(set(data_writes(store)))
+
+
+@pytest.mark.parametrize("failure", [FakeResponse(500), not_found()], ids=["failed", "empty"])
+def test_reescribir_tras_un_force_sin_datos_no_pisa_el_archivo_anterior(store, failure):
+    execute(routes(), store)
+    original = store.files[part("laps")]
+    execute(routes(laps=[failure]), store, run_id="run-2", force=True)
+    newer = rows("laps") + [{"session_key": KEY, "n": 3}]
+    _, session, _ = execute({url("laps"): [ok(newer)]}, store, run_id="run-3")  # sin force
+    assert session.calls == [url("laps")]
+    assert store.files[part("laps")] == original
+    assert from_jsonl_gz(store.files[part("laps", run_id="run-3")]) == newer
+    assert paths_of(store, "laps") == [part("laps"), None, part("laps", run_id="run-3")]
+    assert len(data_writes(store)) == len(set(data_writes(store)))
+
+
+def test_un_catalogo_ya_cargado_como_part_0000_no_se_toca(store):
+    execute(routes(), store, run_id="0000")  # como quedó el volumen antes del sufijo
+    legacy = dict(store.files)
+    _, session, _ = execute(
+        {SESSIONS_URL: [ok([session_record(KEY, end=END)])]}, store, session_keys=()
+    )
+    assert session.calls == [SESSIONS_URL]  # sin cambios: se lee por el path del manifiesto
+    assert store.files == legacy
+    changed = [session_record(KEY, end=END), session_record(KEY + 1, end=NOW)]  # aún no elegible
+    execute({SESSIONS_URL: [ok(changed)], MEETINGS_URL: [ok([])]}, store, session_keys=())
+    old = catalog_part("sessions", "0000")
+    assert store.files[old] == legacy[old] and catalog_part("sessions") in store.files
 
 
 # --- --dry-run ---
@@ -300,7 +353,7 @@ def test_dry_run_con_force_muestra_las_rutas_con_el_sufijo_de_la_corrida(store, 
     capsys.readouterr()
     execute(routes(), store, run_id="run-2", dry_run=True, force=True)
     writes = {e["writes"] for e in events(capsys, "plan")}
-    assert part("laps", suffix="run-2") in writes
+    assert part("laps", run_id="run-2") in writes
 
 
 # --- interrupción ---
@@ -418,3 +471,8 @@ def test_run_id_de_actions_o_local():
     assert make_run_id({"GITHUB_RUN_ID": "123", "GITHUB_RUN_ATTEMPT": "2"}, NOW) == "123-2"
     assert make_run_id({"GITHUB_RUN_ID": "123"}, NOW) == "123-1"
     assert make_run_id({}, NOW) == "local-20261207T120000Z"
+
+
+@pytest.mark.parametrize("env", [{"GITHUB_RUN_ID": "17234567890", "GITHUB_RUN_ATTEMPT": "3"}, {}])
+def test_el_run_id_sirve_como_parte_de_un_nombre_de_archivo(env):
+    assert re.fullmatch(r"[A-Za-z0-9-]+", make_run_id(env, NOW))

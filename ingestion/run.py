@@ -101,7 +101,7 @@ def fetch(pair: Pair, client: OpenF1Client, history: list[Entry], now: datetime)
     return Extraction(pair, result, status, None, describe_failure(result))
 
 
-def persist(extraction: Extraction, store: Store, run_id: str, force: bool, now: datetime) -> Entry:
+def persist(extraction: Extraction, store: Store, run_id: str, now: datetime) -> Entry:
     """Sube el archivo si hay datos y arma la línea del manifiesto.
 
     Una subida fallida deja el par en ``FAILED`` sin ruta: el archivo no cuenta como exitoso.
@@ -111,7 +111,7 @@ def persist(extraction: Extraction, store: Store, run_id: str, force: bool, now:
     count = len(extraction.records or [])
     if status == Outcome.SUCCEEDED and count > 0:
         data = to_jsonl_gz(extraction.records or [])
-        target = pair.landing_path(run_id if force else None)
+        target = pair.landing_path(run_id)
         try:
             store.write_bytes(target, data)
             path, size = target, len(data)
@@ -217,7 +217,7 @@ class Run:
             self.counts[Outcome.FAILED] += 1
             emit({"event": "discovery_failed", "season": season, "reason": extraction.reason})
         else:
-            entry = persist(extraction, self.store, self.run_id, self.options.force, self.clock())
+            entry = persist(extraction, self.store, self.run_id, self.clock())
             self.record(entry, extraction.result)
         return extraction.records if extraction.status == Outcome.SUCCEEDED else None
 
@@ -260,7 +260,7 @@ class Run:
             self._plan(pair)
             return
         extraction = fetch(pair, self.client, history, self.clock())
-        entry = persist(extraction, self.store, self.run_id, self.options.force, self.clock())
+        entry = persist(extraction, self.store, self.run_id, self.clock())
         self.record(entry, extraction.result)
 
     def _catalog_changed_at(self, pair: Pair) -> datetime | None:
@@ -279,7 +279,7 @@ class Run:
                 "season": pair.season,
                 "session_key": pair.session_key,
                 "api_url": pair.url,
-                "writes": pair.landing_path(self.run_id if self.options.force else None),
+                "writes": pair.landing_path(self.run_id),
             }
         )
 

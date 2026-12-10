@@ -43,13 +43,14 @@ class Pair:
             return build_url("sessions", year=self.season, session_name="Race")
         return build_url(self.endpoint, year=self.season)
 
-    def landing_path(self, run_id: str | None = None) -> str:
-        """Ruta de destino. Con ``run_id`` (reextracción forzada) el archivo lleva el sufijo de
-        la corrida y no pisa al anterior; Silver se queda con la última extracción."""
+    def landing_path(self, run_id: str) -> str:
+        """Ruta de destino, siempre con el sufijo de la corrida: ninguna escritura pisa a otra.
+        Auto Loader no vuelve a leer un archivo sobrescrito, así que Bronze quedaría
+        desactualizado sin avisar. Silver se queda con la última extracción."""
         partition = f"endpoint={self.endpoint}/season={self.season}"
         if self.session_key is not None:
             partition += f"/session_key={self.session_key}"
-        return f"{LANDING_ROOT}/openf1/{partition}/part-{run_id or '0000'}.json.gz"
+        return f"{LANDING_ROOT}/openf1/{partition}/part-{run_id}.json.gz"
 
 
 @dataclass(frozen=True)
