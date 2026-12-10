@@ -16,9 +16,11 @@ Descubrir las sesiones de carrera y extraer cada endpoint hacia el volumen de la
 | Entrada | Parámetros: `seasons`, `session_keys` (opcional), `endpoints`, `dry_run`, `force`. El filtro de sesión es fijo: `session_name = 'Race'` | Inputs del workflow / argumentos CLI | GitHub Actions |
 | Entrada | Respuestas por sesión (drivers, laps, stints, pit, race_control, weather) | JSON | `https://api.openf1.org/v1/<endpoint>?session_key=N` |
 | Entrada | Catálogos por temporada (meetings, sessions) | JSON | `https://api.openf1.org/v1/<endpoint>?year=YYYY` |
-| Salida | Datos crudos por sesión | JSON Lines gzip | `/Volumes/pitwall/raw/landing/openf1/endpoint=X/season=YYYY/session_key=N/part-0000.json.gz` |
-| Salida | Catálogos por temporada | JSON Lines gzip | `/Volumes/pitwall/raw/landing/openf1/endpoint=meetings/season=YYYY/part-0000.json.gz` (y `endpoint=sessions/...`) |
+| Salida | Datos crudos por sesión | JSON Lines gzip | `/Volumes/pitwall/raw/landing/openf1/endpoint=X/season=YYYY/session_key=N/part-<run_id>.json.gz` |
+| Salida | Catálogos por temporada | JSON Lines gzip | `/Volumes/pitwall/raw/landing/openf1/endpoint=meetings/season=YYYY/part-<run_id>.json.gz` (y `endpoint=sessions/...`) |
 | Salida | Manifiesto de control | JSON Lines | `/Volumes/pitwall/raw/landing/_control/manifest.jsonl` |
+
+Toda escritura lleva el sufijo de la corrida (`<GITHUB_RUN_ID>-<intento>` en Actions, `local-AAAAMMDDTHHMMSSZ` en local), también la primera. Así una corrida no sobrescribe los archivos de las anteriores, que Auto Loader no volvería a leer. Los `part-0000.json.gz` escritos antes de esta regla quedan como están; el campo `path` del manifiesto registra la ruta real de cada extracción.
 
 El particionado empieza por `endpoint` porque Auto Loader lee un directorio por tabla Bronze. `meetings?session_key=N` responde 404 (medido en S1), por eso `meetings` y `sessions` se tratan como catálogos por temporada y no por sesión. La respuesta del descubrimiento se guarda como catálogo `sessions`. Las URL se arman sólo desde plantillas validadas (módulo `ingestion/openf1_urls.py`): la API devuelve el mismo 404 byte a byte para "sin resultados" y para un filtro inválido, de modo que la distinción se hace antes de enviar la solicitud, no al interpretar la respuesta.
 
@@ -26,7 +28,7 @@ El particionado empieza por `endpoint` porque Auto Loader lee un directorio por 
 1. **Lock:** el workflow usa un grupo de concurrencia de GitHub Actions para que nunca corran dos ingestas a la vez.
 2. **Manifiesto:** descarga el manifiesto actual desde el volumen (si no existe, parte vacío). Se reescribe completo en cada corrida (descargar, agregar líneas, subir) y la concurrencia garantiza un solo escritor.
 3. **Descubrimiento:** consulta `sessions` por año con `session_name = 'Race'`; descarta las sesiones con `is_cancelled` y las terminadas hace menos de 24 h (estabilización medida en una carrera, sin diferencias entre ~20 h y ~69 h: SPEC-002 §8).
-4. **Pendientes:** para cada (sesión, endpoint por sesión) y cada (temporada, catálogo), es pendiente si no figura como `SUCCEEDED` en el manifiesto, si figura como `EMPTY` dentro del plazo de reintento (sección 5), o siempre si `force=true`. El catálogo `meetings` de una temporada vuelve a quedar pendiente cuando aparece una sesión nueva de esa temporada.
+4. **Pendientes:** para cada (sesión, endpoint por sesión) y cada (temporada, catálogo), manda la última línea del par en el manifiesto: es pendiente si no tiene ninguna, si es `FAILED`, si es `EMPTY` dentro del plazo de reintento (sección 5), o siempre si `force=true`. El catálogo `meetings` de una temporada vuelve a quedar pendiente cuando aparece una sesión nueva de esa temporada, y el catálogo `sessions` se vuelve a escribir cuando su respuesta cambia; en los dos casos se sube un archivo nuevo y el anterior no se toca.
 5. **Extracción:** por cada pendiente, consulta el endpoint. Intervalo mínimo de 2,5 s entre solicitudes, secuencial (el límite de 30 solicitudes por minuto es el que cita el contrato de datos; fuente a confirmar y sin cabeceras de tasa). Ante 429 o 5xx reintenta con backoff exponencial y jitter (base 1 s, máximo 5 intentos). Un 404 no se reintenta dentro de la corrida.
 6. **Escritura:** si hay datos, escribe el JSON Lines gzip en un archivo local, calcula sha256 y cantidad de registros, y lo sube al volumen en su ruta final (subida única por archivo; Auto Loader sólo ve archivos completos). Si la respuesta es 404 no se sube archivo.
 7. **Registro:** agrega una línea al manifiesto con `session_key` (o `season` en catálogos), `endpoint`, `season`, `status` (`SUCCEEDED`, `EMPTY` o `FAILED`), `record_count`, `bytes` (del archivo subido), `sha256` (del cuerpo crudo), `path`, `extracted_at`, `api_url`, `run_id`, `reason`. El hash a registrar (crudo o canónico) se fija con el contrato de datos; en la muestra de S1 seis de seis re-descargas fueron idénticas.
@@ -45,7 +47,7 @@ Volumen del backfill 2023–2025 calculado en S1: 426 solicitudes (70 sesiones �
 | Respuesta no JSON o estructura inesperada | `FAILED` con motivo; no se sube archivo |
 | Falla al subir al volumen | `FAILED`; el archivo no queda registrado como exitoso |
 | Reejecución sin `force` | No hay llamadas a la API para pares `SUCCEEDED` (RF-04) |
-| Reejecución con `force` | Sube un archivo nuevo con sufijo de corrida (`part-<run_id>.json.gz`); Silver se queda con la última extracción de cada (sesión, endpoint) y deduplica por clave (SPEC-003, sección 7) |
+| Reejecución con `force` | Vuelve a pedir los pares aunque estén hechos y, como toda escritura, sube un archivo nuevo (`part-<run_id>.json.gz`); Silver se queda con la última extracción de cada (sesión, endpoint) o (temporada, catálogo) y deduplica por clave (SPEC-003, sección 7) |
 | Token de Databricks vencido | El workflow falla al inicio con mensaje claro, antes de llamar a la API |
 
 ## 6. Requerimientos no funcionales específicos

@@ -8,7 +8,7 @@ from collections import Counter
 # Una línea vigente por par: lo que Silver tomará como última extracción.
 BY_KEY = ("endpoint", "season", "session_key")
 # Una línea vigente por archivo: lo que contiene Bronze, que sólo agrega. Difiere de BY_KEY
-# cuando hubo `force`, porque quedan el archivo anterior y el nuevo.
+# cuando un par se extrajo más de una vez, porque cada extracción deja su propio archivo.
 BY_PATH = ("path",)
 
 

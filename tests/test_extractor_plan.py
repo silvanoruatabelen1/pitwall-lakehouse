@@ -117,12 +117,12 @@ def test_la_racha_cuenta_empty_y_el_failed_por_plazo_agotado():
 def test_rutas_de_destino_segun_la_spec():
     base = f"{LANDING_ROOT}/openf1"
     assert (
-        LAPS.landing_path()
-        == f"{base}/endpoint=laps/season=2024/session_key=9158/part-0000.json.gz"
+        LAPS.landing_path("local-20261207T120000Z")
+        == f"{base}/endpoint=laps/season=2024/session_key=9158/part-local-20261207T120000Z.json.gz"
     )
     assert (
-        Pair("meetings", 2024).landing_path()
-        == f"{base}/endpoint=meetings/season=2024/part-0000.json.gz"
+        Pair("meetings", 2024).landing_path("17234567890-1")
+        == f"{base}/endpoint=meetings/season=2024/part-17234567890-1.json.gz"
     )
     assert (
         Pair("sessions", 2024).landing_path("77-1")

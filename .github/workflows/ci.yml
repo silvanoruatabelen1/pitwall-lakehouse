@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, "s[0-9]*"]  # ramas de sprint: CI sin necesidad de abrir un PR
+    branches: [main, "s[0-9]*", "ingesta-*"]  # ramas de trabajo: CI sin necesidad de abrir un PR
   pull_request:
 
 permissions:

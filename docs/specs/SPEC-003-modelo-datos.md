@@ -60,7 +60,7 @@ erDiagram
 | Id | Regla | Acción en Lakeflow |
 |---|---|---|
 | DQ-01 | Claves no nulas | Bloqueante: a cuarentena |
-| DQ-02 | Clave única tras deduplicar | Deduplicación por clave quedándose con el registro más reciente (`_ingested_at`) |
+| DQ-02 | Clave única tras deduplicar | Deduplicación por clave quedándose con el registro del archivo más reciente: `_file_modified_at` y, ante empate, `_source_file` |
 | DQ-03 | `lap_duration` nulo o fuera de rango plausible (menor a 60 s o mayor a 200 s; umbral global provisional, el perfil por circuito está en el contrato) | Advertencia: se conserva en Silver y se excluye de vueltas limpias |
 | DQ-04 | `compound` en SOFT, MEDIUM, HARD, INTERMEDIATE, WET | Advertencia |
 | DQ-05 | Rangos de stints sin solapamiento por piloto | Advertencia (consulta de control) |
@@ -69,7 +69,7 @@ erDiagram
 
 ## 7. Carga
 - Bronze: Auto Loader con checkpoint; cada archivo se procesa una sola vez.
-- Silver: Lakeflow Declarative Pipelines con deduplicación por clave (AUTO CDC / `MERGE` según convenga, decidir en ADR). Ante un reproceso con `force`, Silver toma sólo la última extracción de cada (sesión, endpoint) antes de deduplicar, para no conservar filas que la fuente borró [diseñado, no medido].
+- Silver: Lakeflow Declarative Pipelines con deduplicación por clave (AUTO CDC / `MERGE` según convenga, decidir en ADR). Cuando un par se extrajo más de una vez (`force`, un catálogo que cambió o una reescritura después de una falla), Silver toma sólo la última extracción de cada (sesión, endpoint), o (temporada, catálogo), antes de deduplicar, para no conservar filas que la fuente borró. El orden es por `_file_modified_at` y después por `_source_file`, que sólo desempata de forma determinista; no se usa `_ingested_at`, que es la hora de carga y puede empatar al recargar Bronze [diseñado, no medido].
 - Gold: recálculo completo con `CREATE OR REPLACE TABLE` mientras el volumen lo permita [SUPUESTO: decenas de MB; el contrato mide el volumen sobre la muestra].
 
 ## 8. Criterios de aceptación
