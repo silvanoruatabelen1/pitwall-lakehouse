@@ -46,8 +46,8 @@ def bronze_for(manifest: str):
     return tables, file_rows, key_rows
 
 
-def run(result="SUCCESS", run_id=1, metrics=None):
-    return {"run_id": run_id, "result": result, "stream_metrics": metrics}
+def run(result="SUCCESS", run_id=1, metrics=None, attempts=1):
+    return {"run_id": run_id, "result": result, "stream_metrics": metrics, "attempts": attempts}
 
 
 def full_load_metrics(manifest):
@@ -85,7 +85,8 @@ def test_an_empty_extraction_leaves_no_file_to_expect():
     manifest = dump_manifest([*BASE, entry("laps", 2, 0, None), entry("pit", 2, 0, None)])
     _, file_rows, key_rows = bronze_for(manifest)
     assert expected_totals(manifest)["files"] == 4
-    assert find_differences(manifest, file_rows, key_rows)["files"] == []
+    found = find_differences(manifest, file_rows, key_rows)
+    assert found["files"] == [] and found["keys"] == []
 
 
 def test_a_bronze_file_not_in_the_manifest_is_reported_as_orphan():
@@ -118,7 +119,7 @@ def test_a_full_load_passes_every_check():
         MANIFEST, tables, file_rows, differences, run(metrics=full_load_metrics(MANIFEST))
     )
     assert all(checks.values()), [name for name, ok in checks.items() if not ok]
-    assert "4 _source_file distintos, los del manifiesto" in checks
+    assert "_source_file distintos = archivos del manifiesto" in checks
 
 
 def test_an_orphan_file_fails_the_checks_that_name_it():
@@ -128,7 +129,7 @@ def test_an_orphan_file_fails_the_checks_that_name_it():
     differences = find_differences(MANIFEST, file_rows, key_rows)
     checks = build_checks(MANIFEST, tables, file_rows, differences, run(metrics={}))
     assert not checks["sin archivos huérfanos (_source_file fuera del manifiesto)"]
-    assert not checks["4 _source_file distintos, los del manifiesto"]
+    assert not checks["_source_file distintos = archivos del manifiesto"]
     assert not checks["filas = manifiesto (última línea por archivo)"]
 
 
@@ -154,6 +155,34 @@ def test_a_first_load_that_read_less_than_the_manifest_fails_the_metrics_check()
     assert not checks["métricas de cada stream = filas del manifiesto"]
 
 
+def test_a_retried_task_skips_the_stream_metrics_but_keeps_the_row_counts():
+    """Los streams que cargaron en el primer intento leen 0 en el segundo: el contador no sirve,
+    pero los conteos de Bronze siguen verificando la carga."""
+    tables, file_rows, key_rows = bronze_for(MANIFEST)
+    differences = find_differences(MANIFEST, file_rows, key_rows)
+    partial = {n: {"input_rows": 0} for n in ENDPOINTS}  # lo que lee el segundo intento
+    checks = build_checks(
+        MANIFEST, tables, file_rows, differences, run(metrics=partial, attempts=2)
+    )
+    assert "métricas de cada stream = filas del manifiesto" not in checks
+    assert all(checks.values())
+
+    tables["laps"]["row_count"] -= 1
+    checks = build_checks(
+        MANIFEST, tables, file_rows, differences, run(metrics=partial, attempts=2)
+    )
+    assert not checks["filas = manifiesto (última línea por archivo)"]
+
+
+def test_a_retried_task_after_a_backfill_skips_the_metrics_too():
+    after = dump_manifest([*BASE, entry("laps", 2, 5, "laps/2/part-run3")])
+    tables, _, _ = bronze_for(after)
+    tables["laps"]["history"].append({"version": 1, "operation": "STREAMING UPDATE"})
+    checks = checks_after(after, zero_metrics(), previous_of(MANIFEST), tables, attempts=2)
+    assert "métricas de cada stream = filas nuevas del manifiesto" not in checks
+    assert all(checks.values()), [name for name, ok in checks.items() if not ok]
+
+
 def previous_of(manifest, run_id=1):
     tables, _, _ = bronze_for(manifest)
     return {
@@ -163,7 +192,7 @@ def previous_of(manifest, run_id=1):
     }
 
 
-def checks_after(manifest, metrics, previous, tables=None, run_id=2):
+def checks_after(manifest, metrics, previous, tables=None, run_id=2, attempts=1):
     base_tables, file_rows, key_rows = bronze_for(manifest)
     differences = find_differences(manifest, file_rows, key_rows)
     return build_checks(
@@ -171,7 +200,7 @@ def checks_after(manifest, metrics, previous, tables=None, run_id=2):
         tables or base_tables,
         file_rows,
         differences,
-        run(run_id=run_id, metrics=metrics),
+        run(run_id=run_id, metrics=metrics, attempts=attempts),
         previous,
     )
 
@@ -189,7 +218,7 @@ def test_a_rerun_that_reads_rows_the_manifest_did_not_add_fails():
     metrics = zero_metrics()
     metrics["laps"]["input_rows"] = 5
     checks = checks_after(MANIFEST, metrics, previous_of(MANIFEST))
-    assert not checks["filas de entrada de cada stream = filas nuevas del manifiesto"]
+    assert not checks["métricas de cada stream = filas nuevas del manifiesto"]
 
 
 def test_the_same_run_twice_is_not_a_new_verification():
@@ -212,7 +241,7 @@ def test_a_backfill_that_the_job_did_not_load_is_detected():
     tables, _, _ = bronze_for(after)
     tables["laps"]["row_count"] -= 5  # Bronze quedó como antes
     checks = checks_after(after, zero_metrics(), previous_of(MANIFEST), tables)
-    assert not checks["filas de entrada de cada stream = filas nuevas del manifiesto"]
+    assert not checks["métricas de cada stream = filas nuevas del manifiesto"]
     assert not checks["conteos = anteriores + filas nuevas del manifiesto (CA-06)"]
 
 

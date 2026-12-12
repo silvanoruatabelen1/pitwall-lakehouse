@@ -24,7 +24,12 @@ from databricks.sdk.service.sql import StatementState
 
 from pitwall.bronze import ENDPOINTS
 from pitwall.expected import BY_KEY, BY_PATH, expected_rows
-from pitwall.verification import build_checks, expected_totals, find_differences
+from pitwall.verification import (
+    build_checks,
+    expected_totals,
+    find_differences,
+    metrics_comparable,
+)
 
 MANIFEST = "/Volumes/pitwall/raw/landing/_control/manifest.jsonl"
 CATALOGS = ("meetings", "sessions")
@@ -76,7 +81,7 @@ def table_report(w: WorkspaceClient, warehouse: str, endpoint: str) -> dict:
         for h in history
     ]
     report["rows_by_file"] = {
-        r["f"].removeprefix("dbfs:"): int(r["n"])
+        (r["f"] or "<_source_file NULL>").removeprefix("dbfs:"): int(r["n"])
         for r in query(
             w, warehouse, f"SELECT _source_file AS f, count(*) AS n FROM {table} GROUP BY 1"
         )
@@ -84,7 +89,11 @@ def table_report(w: WorkspaceClient, warehouse: str, endpoint: str) -> dict:
     # La clave de un catálogo en el manifiesto no tiene session_key.
     key = "CAST(NULL AS BIGINT)" if endpoint in CATALOGS else "session_key"
     report["rows_by_key"] = [
-        [int(r["season"]), None if r["k"] is None else int(r["k"]), int(r["n"])]
+        [
+            None if r["season"] is None else int(r["season"]),
+            None if r["k"] is None else int(r["k"]),
+            int(r["n"]),
+        ]
         for r in query(
             w,
             warehouse,
@@ -169,6 +178,11 @@ def main() -> int:
         f"\n_source_file distintos: {len(file_rows)} (manifiesto: {totals['files']}); "
         f"filas esperadas: {totals['rows']}; corrida: {run}"
     )
+    if not metrics_comparable(run):
+        print(
+            f"AVISO: la tarea reintentó ({run['attempts']} intentos); las métricas del stream "
+            "no se comparan con el manifiesto, lo verifican los conteos de Bronze."
+        )
     for kind, found in differences.items():
         for line in found[:20]:
             print(f"DIFERENCIA ({kind}) {line}")

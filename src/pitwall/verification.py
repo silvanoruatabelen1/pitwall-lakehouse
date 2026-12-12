@@ -64,6 +64,13 @@ def find_differences(
     }
 
 
+def metrics_comparable(run: dict) -> bool:
+    """Las métricas sólo se leen del último intento de la tarea (los anteriores fallaron y no dejan
+    salida). Si la tarea reintentó, los streams que cargaron en el primer intento leen 0 en el
+    segundo y el contador no es comparable con el manifiesto: lo verifican los conteos de Bronze."""
+    return run.get("attempts", 1) <= 1
+
+
 def build_checks(
     manifest: str,
     tables: dict[str, dict],
@@ -80,7 +87,6 @@ def build_checks(
     """
     by_path = expected_rows(manifest, BY_PATH)
     totals = expected_totals(manifest)
-    metrics = run["stream_metrics"] or {}
     checks = {
         "la corrida terminó en SUCCESS": run["result"] == "SUCCESS",
         "filas = manifiesto (última línea por archivo)": all(
@@ -88,9 +94,8 @@ def build_checks(
         ),
         "filas de cada archivo = su record_count": not differences["files"],
         "filas de cada clave = su record_count": not differences["keys"],
-        f"{totals['files']} _source_file distintos, los del manifiesto": (
-            len(file_rows) == totals["files"]
-        ),
+        # El total esperado va en el JSON (expected_totals): un nombre fijo permite comparar fechas.
+        "_source_file distintos = archivos del manifiesto": len(file_rows) == totals["files"],
         "sin archivos huérfanos (_source_file fuera del manifiesto)": not differences["orphans"],
         "sin filas rescatadas": not any(t["rescued"] for t in tables.values()),
         "session_key / season coinciden con la ruta": not any(
@@ -99,18 +104,24 @@ def build_checks(
         "linaje completo (CA-05)": not any(t["lineage_nulls"] for t in tables.values()),
     }
     if previous is None:
+        new_rows = {n: by_path.get(n, 0) for n in ENDPOINTS}
+        metrics_name = "métricas de cada stream = filas del manifiesto"
+    else:
+        new_rows = {
+            n: by_path.get(n, 0) - previous["expected_by_path"].get(n, 0) for n in ENDPOINTS
+        }
+        metrics_name = "métricas de cada stream = filas nuevas del manifiesto"
+    if metrics_comparable(run):
         # Sin esto, un 0 en la métrica podría ser un contador que nunca mide.
-        checks["métricas de cada stream = filas del manifiesto"] = sorted(metrics) == sorted(
-            ENDPOINTS
-        ) and all(metrics[n]["input_rows"] == by_path.get(n, 0) for n in ENDPOINTS)
+        metrics = run["stream_metrics"] or {}
+        checks[metrics_name] = sorted(metrics) == sorted(ENDPOINTS) and all(
+            metrics[n]["input_rows"] == new_rows[n] for n in ENDPOINTS
+        )
+    if previous is None:
         return checks
 
     before = previous["tables"]
-    new_rows = {n: by_path.get(n, 0) - previous["expected_by_path"].get(n, 0) for n in ENDPOINTS}
     checks["es una corrida distinta de la anterior"] = run["run_id"] != previous["run"]["run_id"]
-    checks["filas de entrada de cada stream = filas nuevas del manifiesto"] = sorted(
-        metrics
-    ) == sorted(ENDPOINTS) and all(metrics[n]["input_rows"] == new_rows[n] for n in ENDPOINTS)
     checks["conteos = anteriores + filas nuevas del manifiesto (CA-06)"] = all(
         tables[n]["row_count"] == before[n]["row_count"] + new_rows[n] for n in ENDPOINTS
     )
