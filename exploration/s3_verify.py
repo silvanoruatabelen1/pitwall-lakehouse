@@ -1,7 +1,10 @@
 """Verificación del Sprint 3 contra el workspace (sólo lectura): Bronze frente al manifiesto.
 
 Consulta el SQL warehouse, lee el manifiesto y las métricas de la última corrida de pitwall_job.
-Con --compare comprueba que una segunda corrida no haya cambiado nada.
+Los totales esperados salen del manifiesto, no de números fijos. Con --compare, contra el JSON de
+la verificación anterior, comprueba que la corrida sólo haya cargado lo que el manifiesto sumó desde
+entonces (nada, si no sumó nada). Informa como diferencia todo _source_file que no esté en el
+manifiesto (archivo huérfano).
 
     python exploration/s3_verify.py --profile pitwall --label corrida1
     python exploration/s3_verify.py --profile pitwall --label corrida2 \
@@ -20,14 +23,17 @@ from databricks.sdk import WorkspaceClient
 from databricks.sdk.service.sql import StatementState
 
 from pitwall.bronze import ENDPOINTS
-from pitwall.expected import BY_KEY, BY_PATH, expected_rows, latest_succeeded
+from pitwall.expected import BY_KEY, BY_PATH, expected_rows
+from pitwall.verification import (
+    build_checks,
+    expected_totals,
+    find_differences,
+    metrics_comparable,
+)
 
 MANIFEST = "/Volumes/pitwall/raw/landing/_control/manifest.jsonl"
 CATALOGS = ("meetings", "sessions")
 JOB_NAME = "pitwall_job"
-EXPECTED_FILES = 146  # 144 por sesión y 2 catálogos (evidence/s3/paso0_volumen.md)
-# Commits que Databricks puede agregar solo y que no escriben datos nuevos.
-MAINTENANCE = ("OPTIMIZE", "VACUUM START", "VACUUM END")
 
 
 def query(w: WorkspaceClient, warehouse: str, statement: str) -> list[dict]:
@@ -75,7 +81,7 @@ def table_report(w: WorkspaceClient, warehouse: str, endpoint: str) -> dict:
         for h in history
     ]
     report["rows_by_file"] = {
-        r["f"].removeprefix("dbfs:"): int(r["n"])
+        (r["f"] or "<_source_file NULL>").removeprefix("dbfs:"): int(r["n"])
         for r in query(
             w, warehouse, f"SELECT _source_file AS f, count(*) AS n FROM {table} GROUP BY 1"
         )
@@ -83,7 +89,11 @@ def table_report(w: WorkspaceClient, warehouse: str, endpoint: str) -> dict:
     # La clave de un catálogo en el manifiesto no tiene session_key.
     key = "CAST(NULL AS BIGINT)" if endpoint in CATALOGS else "session_key"
     report["rows_by_key"] = [
-        [int(r["season"]), None if r["k"] is None else int(r["k"]), int(r["n"])]
+        [
+            None if r["season"] is None else int(r["season"]),
+            None if r["k"] is None else int(r["k"]),
+            int(r["n"]),
+        ]
         for r in query(
             w,
             warehouse,
@@ -131,74 +141,19 @@ def main() -> int:
     run = last_run(w)
 
     file_rows = {f: n for t in tables.values() for f, n in t.pop("rows_by_file").items()}
-    expected_file_rows = {e["path"]: e["record_count"] for e in latest_succeeded(manifest, BY_PATH)}
     key_rows = {
         (name, season, session): n
         for name, t in tables.items()
         for season, session, n in t.pop("rows_by_key")
     }
-    expected_key_rows = {
-        (e["endpoint"], e["season"], e["session_key"]): e["record_count"]
-        for e in latest_succeeded(manifest, BY_KEY)
-        if e["record_count"]  # una extracción vacía no deja filas en Bronze
-    }
-    differences = {
-        "files": sorted(
-            f"{f}: Bronze {file_rows.get(f)} / manifiesto {expected_file_rows.get(f)}"
-            for f in file_rows.keys() | expected_file_rows.keys()
-            if file_rows.get(f) != expected_file_rows.get(f)
-        ),
-        "keys": sorted(
-            f"{k}: Bronze {key_rows.get(k)} / manifiesto {expected_key_rows.get(k)}"
-            for k in key_rows.keys() | expected_key_rows.keys()
-            if key_rows.get(k) != expected_key_rows.get(k)
-        ),
-    }
-    checks = {
-        "la corrida terminó en SUCCESS": run["result"] == "SUCCESS",
-        "filas = manifiesto (última línea por archivo)": all(
-            tables[n]["row_count"] == by_path.get(n, 0) for n in ENDPOINTS
-        ),
-        "filas = manifiesto (última línea por clave)": all(
-            tables[n]["row_count"] == by_key.get(n, 0) for n in ENDPOINTS
-        ),
-        "filas de cada archivo = su record_count": not differences["files"],
-        "filas de cada clave = su record_count": not differences["keys"],
-        f"{EXPECTED_FILES} _source_file distintos": len(file_rows) == EXPECTED_FILES,
-        "sin filas rescatadas": not any(t["rescued"] for t in tables.values()),
-        "session_key / season coinciden con la ruta": not any(
-            t["path_mismatch"] for t in tables.values()
-        ),
-        "linaje completo (CA-05)": not any(t["lineage_nulls"] for t in tables.values()),
-    }
-    metrics = run["stream_metrics"] or {}
-    if not args.compare:
-        # Sin esto, un 0 en la segunda corrida podría ser una métrica que nunca mide.
-        checks["métricas de cada stream = filas del manifiesto"] = {
-            n: m["input_rows"] for n, m in metrics.items()
-        } == by_path
-    else:
-        previous = json.loads(args.compare.read_text(encoding="utf-8"))
-        before = previous["tables"]
-        checks["es una corrida distinta de la anterior"] = (
-            run["run_id"] != previous["run"]["run_id"]
-        )
-        checks["segunda corrida: 0 filas de entrada en cada stream"] = sorted(metrics) == sorted(
-            ENDPOINTS
-        ) and not any(m["input_rows"] for m in metrics.values())
-        checks["segunda corrida: conteos sin cambios (CA-06)"] = all(
-            tables[n]["row_count"] == before[n]["row_count"] for n in ENDPOINTS
-        )
-        checks["segunda corrida: ningún commit de datos nuevo en el historial Delta"] = all(
-            h["operation"] in MAINTENANCE
-            for n in ENDPOINTS
-            for h in tables[n]["history"]
-            if h["version"] > max(b["version"] for b in before[n]["history"])
-        )
+    differences = find_differences(manifest, file_rows, key_rows)
+    previous = json.loads(args.compare.read_text(encoding="utf-8")) if args.compare else None
+    checks = build_checks(manifest, tables, file_rows, differences, run, previous)
 
     report = {
         "run": run,
         "source_files_distinct": len(file_rows),
+        "expected_totals": expected_totals(manifest),
         "differences": differences,
         "expected_by_path": by_path,
         "expected_by_key": by_key,
@@ -214,11 +169,20 @@ def main() -> int:
     print("|---|---|---|---|---|---|---|---|")
     for n, t in tables.items():
         print(
-            f"| {n} | {t['row_count']} | {by_key.get(n, 0)} | {t['files']} | {t['rescued']} | "
+            f"| {n} | {t['row_count']} | {by_path.get(n, 0)} | {t['files']} | {t['rescued']} | "
             f"{t['lineage_nulls']} | {t['path_mismatch']} | "
             f"{max(h['version'] for h in t['history'])} |"
         )
-    print(f"\n_source_file distintos: {len(file_rows)}; corrida: {run}")
+    totals = expected_totals(manifest)
+    print(
+        f"\n_source_file distintos: {len(file_rows)} (manifiesto: {totals['files']}); "
+        f"filas esperadas: {totals['rows']}; corrida: {run}"
+    )
+    if not metrics_comparable(run):
+        print(
+            f"AVISO: la tarea reintentó ({run['attempts']} intentos); las métricas del stream "
+            "no se comparan con el manifiesto, lo verifican los conteos de Bronze."
+        )
     for kind, found in differences.items():
         for line in found[:20]:
             print(f"DIFERENCIA ({kind}) {line}")
