@@ -1,0 +1,303 @@
+{
+  "run": {
+    "run_id": 1096388442193256,
+    "result": "SUCCESS",
+    "attempts": 1,
+    "task_seconds": 39.0,
+    "stream_metrics": {
+      "drivers": {
+        "input_rows": 0
+      },
+      "laps": {
+        "input_rows": 0
+      },
+      "meetings": {
+        "input_rows": 0
+      },
+      "pit": {
+        "input_rows": 0
+      },
+      "race_control": {
+        "input_rows": 0
+      },
+      "sessions": {
+        "input_rows": 0
+      },
+      "stints": {
+        "input_rows": 0
+      },
+      "weather": {
+        "input_rows": 0
+      }
+    }
+  },
+  "source_files_distinct": 292,
+  "expected_totals": {
+    "files": 292,
+    "rows": 70063
+  },
+  "differences": {
+    "files": [],
+    "orphans": [],
+    "keys": []
+  },
+  "expected_by_path": {
+    "sessions": 48,
+    "meetings": 50,
+    "drivers": 958,
+    "laps": 52894,
+    "stints": 2627,
+    "pit": 1646,
+    "race_control": 4390,
+    "weather": 7450
+  },
+  "expected_by_key": {
+    "sessions": 48,
+    "meetings": 50,
+    "drivers": 958,
+    "laps": 52894,
+    "stints": 2627,
+    "pit": 1646,
+    "race_control": 4390,
+    "weather": 7450
+  },
+  "tables": {
+    "drivers": {
+      "row_count": 958,
+      "files": 48,
+      "rescued": 0,
+      "lineage_nulls": 0,
+      "path_mismatch": 0,
+      "history": [
+        {
+          "version": 3,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 479
+        },
+        {
+          "version": 2,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 280
+        },
+        {
+          "version": 1,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 199
+        },
+        {
+          "version": 0,
+          "operation": "CREATE TABLE",
+          "rows_written": 0
+        }
+      ]
+    },
+    "laps": {
+      "row_count": 52894,
+      "files": 48,
+      "rescued": 0,
+      "lineage_nulls": 0,
+      "path_mismatch": 0,
+      "history": [
+        {
+          "version": 3,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 26265
+        },
+        {
+          "version": 2,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 15115
+        },
+        {
+          "version": 1,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 11514
+        },
+        {
+          "version": 0,
+          "operation": "CREATE TABLE",
+          "rows_written": 0
+        }
+      ]
+    },
+    "meetings": {
+      "row_count": 50,
+      "files": 2,
+      "rescued": 0,
+      "lineage_nulls": 0,
+      "path_mismatch": 0,
+      "history": [
+        {
+          "version": 2,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 25
+        },
+        {
+          "version": 1,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 25
+        },
+        {
+          "version": 0,
+          "operation": "CREATE TABLE",
+          "rows_written": 0
+        }
+      ]
+    },
+    "pit": {
+      "row_count": 1646,
+      "files": 48,
+      "rescued": 0,
+      "lineage_nulls": 0,
+      "path_mismatch": 0,
+      "history": [
+        {
+          "version": 3,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 821
+        },
+        {
+          "version": 2,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 466
+        },
+        {
+          "version": 1,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 359
+        },
+        {
+          "version": 0,
+          "operation": "CREATE TABLE",
+          "rows_written": 0
+        }
+      ]
+    },
+    "race_control": {
+      "row_count": 4390,
+      "files": 48,
+      "rescued": 0,
+      "lineage_nulls": 0,
+      "path_mismatch": 0,
+      "history": [
+        {
+          "version": 3,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 2216
+        },
+        {
+          "version": 2,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 1220
+        },
+        {
+          "version": 1,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 954
+        },
+        {
+          "version": 0,
+          "operation": "CREATE TABLE",
+          "rows_written": 0
+        }
+      ]
+    },
+    "sessions": {
+      "row_count": 48,
+      "files": 2,
+      "rescued": 0,
+      "lineage_nulls": 0,
+      "path_mismatch": 0,
+      "history": [
+        {
+          "version": 2,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 24
+        },
+        {
+          "version": 1,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 24
+        },
+        {
+          "version": 0,
+          "operation": "CREATE TABLE",
+          "rows_written": 0
+        }
+      ]
+    },
+    "stints": {
+      "row_count": 2627,
+      "files": 48,
+      "rescued": 0,
+      "lineage_nulls": 0,
+      "path_mismatch": 0,
+      "history": [
+        {
+          "version": 3,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 1318
+        },
+        {
+          "version": 2,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 751
+        },
+        {
+          "version": 1,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 558
+        },
+        {
+          "version": 0,
+          "operation": "CREATE TABLE",
+          "rows_written": 0
+        }
+      ]
+    },
+    "weather": {
+      "row_count": 7450,
+      "files": 48,
+      "rescued": 0,
+      "lineage_nulls": 0,
+      "path_mismatch": 0,
+      "history": [
+        {
+          "version": 3,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 3760
+        },
+        {
+          "version": 2,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 2159
+        },
+        {
+          "version": 1,
+          "operation": "STREAMING UPDATE",
+          "rows_written": 1531
+        },
+        {
+          "version": 0,
+          "operation": "CREATE TABLE",
+          "rows_written": 0
+        }
+      ]
+    }
+  },
+  "checks": {
+    "la corrida terminó en SUCCESS": true,
+    "filas = manifiesto (última línea por archivo)": true,
+    "filas de cada archivo = su record_count": true,
+    "filas de cada clave = su record_count": true,
+    "_source_file distintos = archivos del manifiesto": true,
+    "sin archivos huérfanos (_source_file fuera del manifiesto)": true,
+    "sin filas rescatadas": true,
+    "session_key / season coinciden con la ruta": true,
+    "linaje completo (CA-05)": true,
+    "métricas de cada stream = filas nuevas del manifiesto": true,
+    "es una corrida distinta de la anterior": true,
+    "conteos = anteriores + filas nuevas del manifiesto (CA-06)": true,
+    "sin commit de datos nuevo en las tablas sin filas nuevas": true
+  }
+}
