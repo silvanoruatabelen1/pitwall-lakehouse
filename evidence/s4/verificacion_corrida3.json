@@ -1,0 +1,586 @@
+{
+  "run": {
+    "run_id": 378652496007749,
+    "result": "SUCCESS",
+    "attempts_by_task": {
+      "bronze": 1,
+      "silver": 1
+    },
+    "tasks": {
+      "bronze": "SUCCESS",
+      "silver": "SUCCESS"
+    }
+  },
+  "tables": {
+    "meetings": {
+      "bronze": 50,
+      "silver": 50,
+      "quarantine": 0,
+      "duplicate_keys_in_silver": 0,
+      "null_keys_in_silver": 0,
+      "silver_lineage_nulls": 0,
+      "quarantine_lineage_nulls": 0,
+      "quarantine_without_rule": 0,
+      "quarantine_by_rule": {},
+      "expected": {
+        "latest_rows": 50,
+        "null_key": 0,
+        "orphan": 0,
+        "superseded": 0,
+        "exact_duplicates": 0,
+        "conflicting": 0
+      },
+      "replaced_extraction": 0,
+      "superseded": 0,
+      "exact_duplicates": 0,
+      "pipeline_latest_rows": 50,
+      "pipeline_replaced_rows": 0
+    },
+    "sessions": {
+      "bronze": 48,
+      "silver": 48,
+      "quarantine": 0,
+      "duplicate_keys_in_silver": 0,
+      "null_keys_in_silver": 0,
+      "silver_lineage_nulls": 0,
+      "quarantine_lineage_nulls": 0,
+      "quarantine_without_rule": 0,
+      "quarantine_by_rule": {},
+      "expected": {
+        "latest_rows": 48,
+        "null_key": 0,
+        "orphan": 0,
+        "superseded": 0,
+        "exact_duplicates": 0,
+        "conflicting": 0
+      },
+      "replaced_extraction": 0,
+      "superseded": 0,
+      "exact_duplicates": 0,
+      "pipeline_latest_rows": 48,
+      "pipeline_replaced_rows": 0
+    },
+    "drivers": {
+      "bronze": 958,
+      "silver": 958,
+      "quarantine": 0,
+      "duplicate_keys_in_silver": 0,
+      "null_keys_in_silver": 0,
+      "silver_lineage_nulls": 0,
+      "quarantine_lineage_nulls": 0,
+      "quarantine_without_rule": 0,
+      "quarantine_by_rule": {},
+      "expected": {
+        "latest_rows": 958,
+        "null_key": 0,
+        "orphan": 0,
+        "superseded": 0,
+        "exact_duplicates": 0,
+        "conflicting": 0
+      },
+      "replaced_extraction": 0,
+      "superseded": 0,
+      "exact_duplicates": 0,
+      "pipeline_latest_rows": 958,
+      "pipeline_replaced_rows": 0
+    },
+    "laps": {
+      "bronze": 52894,
+      "silver": 52894,
+      "quarantine": 0,
+      "duplicate_keys_in_silver": 0,
+      "null_keys_in_silver": 0,
+      "silver_lineage_nulls": 0,
+      "quarantine_lineage_nulls": 0,
+      "quarantine_without_rule": 0,
+      "quarantine_by_rule": {},
+      "expected": {
+        "latest_rows": 52894,
+        "null_key": 0,
+        "orphan": 0,
+        "superseded": 0,
+        "exact_duplicates": 0,
+        "conflicting": 0
+      },
+      "replaced_extraction": 0,
+      "superseded": 0,
+      "exact_duplicates": 0,
+      "pipeline_latest_rows": 52894,
+      "pipeline_replaced_rows": 0
+    },
+    "stints": {
+      "bronze": 2627,
+      "silver": 2627,
+      "quarantine": 0,
+      "duplicate_keys_in_silver": 0,
+      "null_keys_in_silver": 0,
+      "silver_lineage_nulls": 0,
+      "quarantine_lineage_nulls": 0,
+      "quarantine_without_rule": 0,
+      "quarantine_by_rule": {},
+      "expected": {
+        "latest_rows": 2627,
+        "null_key": 0,
+        "orphan": 0,
+        "superseded": 0,
+        "exact_duplicates": 0,
+        "conflicting": 0
+      },
+      "replaced_extraction": 0,
+      "superseded": 0,
+      "exact_duplicates": 0,
+      "pipeline_latest_rows": 2627,
+      "pipeline_replaced_rows": 0
+    },
+    "pit_stops": {
+      "bronze": 1646,
+      "silver": 1646,
+      "quarantine": 0,
+      "duplicate_keys_in_silver": 0,
+      "null_keys_in_silver": 0,
+      "silver_lineage_nulls": 0,
+      "quarantine_lineage_nulls": 0,
+      "quarantine_without_rule": 0,
+      "quarantine_by_rule": {},
+      "expected": {
+        "latest_rows": 1646,
+        "null_key": 0,
+        "orphan": 0,
+        "superseded": 0,
+        "exact_duplicates": 0,
+        "conflicting": 0
+      },
+      "replaced_extraction": 0,
+      "superseded": 0,
+      "exact_duplicates": 0,
+      "pipeline_latest_rows": 1646,
+      "pipeline_replaced_rows": 0
+    },
+    "race_control": {
+      "bronze": 4390,
+      "silver": 4390,
+      "quarantine": 0,
+      "duplicate_keys_in_silver": 0,
+      "null_keys_in_silver": 0,
+      "silver_lineage_nulls": 0,
+      "quarantine_lineage_nulls": 0,
+      "quarantine_without_rule": 0,
+      "quarantine_by_rule": {},
+      "expected": {
+        "latest_rows": 4390,
+        "null_key": 0,
+        "orphan": 0,
+        "superseded": 0,
+        "exact_duplicates": 0,
+        "conflicting": 0
+      },
+      "replaced_extraction": 0,
+      "superseded": 0,
+      "exact_duplicates": 0,
+      "pipeline_latest_rows": 4390,
+      "pipeline_replaced_rows": 0
+    },
+    "weather": {
+      "bronze": 7450,
+      "silver": 7450,
+      "quarantine": 0,
+      "duplicate_keys_in_silver": 0,
+      "null_keys_in_silver": 0,
+      "silver_lineage_nulls": 0,
+      "quarantine_lineage_nulls": 0,
+      "quarantine_without_rule": 0,
+      "quarantine_by_rule": {},
+      "expected": {
+        "latest_rows": 7450,
+        "null_key": 0,
+        "orphan": 0,
+        "superseded": 0,
+        "exact_duplicates": 0,
+        "conflicting": 0
+      },
+      "replaced_extraction": 0,
+      "superseded": 0,
+      "exact_duplicates": 0,
+      "pipeline_latest_rows": 7450,
+      "pipeline_replaced_rows": 0
+    }
+  },
+  "metrics": [
+    {
+      "dataset": "pitwall.silver.checked_drivers",
+      "expectation": "DQ-01_clave_no_nula",
+      "passed": "958",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_drivers",
+      "expectation": "DQ-02_no_reemplazada_por_otro_archivo",
+      "passed": "958",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_drivers",
+      "expectation": "DQ-02_sin_clave_conflictiva_en_archivo",
+      "passed": "958",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_drivers",
+      "expectation": "DQ-02_sin_duplicado_exacto",
+      "passed": "958",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_drivers",
+      "expectation": "DQ_tolerancia_de_cuarentena",
+      "passed": "958",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_drivers",
+      "expectation": "sin_datos_rescatados",
+      "passed": "958",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_laps",
+      "expectation": "DQ-01_clave_no_nula",
+      "passed": "52894",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_laps",
+      "expectation": "DQ-02_no_reemplazada_por_otro_archivo",
+      "passed": "52894",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_laps",
+      "expectation": "DQ-02_sin_clave_conflictiva_en_archivo",
+      "passed": "52894",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_laps",
+      "expectation": "DQ-02_sin_duplicado_exacto",
+      "passed": "52894",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_laps",
+      "expectation": "DQ-06_integridad_referencial",
+      "passed": "52894",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_laps",
+      "expectation": "DQ_tolerancia_de_cuarentena",
+      "passed": "52894",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_laps",
+      "expectation": "sin_datos_rescatados",
+      "passed": "52894",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_meetings",
+      "expectation": "DQ-01_clave_no_nula",
+      "passed": "50",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_meetings",
+      "expectation": "DQ-02_no_reemplazada_por_otro_archivo",
+      "passed": "50",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_meetings",
+      "expectation": "DQ-02_sin_clave_conflictiva_en_archivo",
+      "passed": "50",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_meetings",
+      "expectation": "DQ-02_sin_duplicado_exacto",
+      "passed": "50",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_meetings",
+      "expectation": "DQ_tolerancia_de_cuarentena",
+      "passed": "50",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_meetings",
+      "expectation": "sin_datos_rescatados",
+      "passed": "50",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_pit_stops",
+      "expectation": "DQ-01_clave_no_nula",
+      "passed": "1646",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_pit_stops",
+      "expectation": "DQ-02_no_reemplazada_por_otro_archivo",
+      "passed": "1646",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_pit_stops",
+      "expectation": "DQ-02_sin_clave_conflictiva_en_archivo",
+      "passed": "1646",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_pit_stops",
+      "expectation": "DQ-02_sin_duplicado_exacto",
+      "passed": "1646",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_pit_stops",
+      "expectation": "DQ_tolerancia_de_cuarentena",
+      "passed": "1646",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_pit_stops",
+      "expectation": "sin_datos_rescatados",
+      "passed": "1646",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_race_control",
+      "expectation": "DQ-01_clave_no_nula",
+      "passed": "4390",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_race_control",
+      "expectation": "DQ-02_no_reemplazada_por_otro_archivo",
+      "passed": "4390",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_race_control",
+      "expectation": "DQ-02_sin_clave_conflictiva_en_archivo",
+      "passed": "4390",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_race_control",
+      "expectation": "DQ-02_sin_duplicado_exacto",
+      "passed": "4390",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_race_control",
+      "expectation": "DQ_tolerancia_de_cuarentena",
+      "passed": "4390",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_race_control",
+      "expectation": "sin_datos_rescatados",
+      "passed": "4390",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_sessions",
+      "expectation": "DQ-01_clave_no_nula",
+      "passed": "48",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_sessions",
+      "expectation": "DQ-02_no_reemplazada_por_otro_archivo",
+      "passed": "48",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_sessions",
+      "expectation": "DQ-02_sin_clave_conflictiva_en_archivo",
+      "passed": "48",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_sessions",
+      "expectation": "DQ-02_sin_duplicado_exacto",
+      "passed": "48",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_sessions",
+      "expectation": "DQ_tolerancia_de_cuarentena",
+      "passed": "48",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_sessions",
+      "expectation": "sin_datos_rescatados",
+      "passed": "48",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_stints",
+      "expectation": "DQ-01_clave_no_nula",
+      "passed": "2627",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_stints",
+      "expectation": "DQ-02_no_reemplazada_por_otro_archivo",
+      "passed": "2627",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_stints",
+      "expectation": "DQ-02_sin_clave_conflictiva_en_archivo",
+      "passed": "2627",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_stints",
+      "expectation": "DQ-02_sin_duplicado_exacto",
+      "passed": "2627",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_stints",
+      "expectation": "DQ_tolerancia_de_cuarentena",
+      "passed": "2627",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_stints",
+      "expectation": "sin_datos_rescatados",
+      "passed": "2627",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_weather",
+      "expectation": "DQ-01_clave_no_nula",
+      "passed": "7450",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_weather",
+      "expectation": "DQ-02_no_reemplazada_por_otro_archivo",
+      "passed": "7450",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_weather",
+      "expectation": "DQ-02_sin_clave_conflictiva_en_archivo",
+      "passed": "7450",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_weather",
+      "expectation": "DQ-02_sin_duplicado_exacto",
+      "passed": "7450",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_weather",
+      "expectation": "DQ_tolerancia_de_cuarentena",
+      "passed": "7450",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.checked_weather",
+      "expectation": "sin_datos_rescatados",
+      "passed": "7450",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.dq_pit_coverage",
+      "expectation": "DQ-07_pit_cubre_las_salidas",
+      "passed": "48",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.laps",
+      "expectation": "DQ-03_lap_duration_plausible",
+      "passed": "52708",
+      "failed": "186"
+    },
+    {
+      "dataset": "pitwall.silver.stints",
+      "expectation": "DQ-04_compound_conocido",
+      "passed": "2625",
+      "failed": "2"
+    },
+    {
+      "dataset": "pitwall.silver.stints",
+      "expectation": "DQ-05_limites_de_vueltas_no_nulos",
+      "passed": "2627",
+      "failed": "0"
+    },
+    {
+      "dataset": "pitwall.silver.stints",
+      "expectation": "DQ-05_rango_de_vueltas_no_vacio",
+      "passed": "2602",
+      "failed": "25"
+    },
+    {
+      "dataset": "pitwall.silver.stints",
+      "expectation": "DQ-05_stints_sin_solapamiento",
+      "passed": "2626",
+      "failed": "1"
+    }
+  ],
+  "checks": {
+    "el job terminó en SUCCESS": true,
+    "meetings: sin claves repetidas ni nulas en Silver": true,
+    "meetings: Bronze = reemplazada + Silver + cuarentena + superseded + duplicado": true,
+    "meetings: Silver y cuarentena coinciden con el cálculo independiente": true,
+    "meetings: dq_extractions coincide con Bronze": true,
+    "meetings: linaje completo y toda fila en cuarentena con su regla": true,
+    "sessions: sin claves repetidas ni nulas en Silver": true,
+    "sessions: Bronze = reemplazada + Silver + cuarentena + superseded + duplicado": true,
+    "sessions: Silver y cuarentena coinciden con el cálculo independiente": true,
+    "sessions: dq_extractions coincide con Bronze": true,
+    "sessions: linaje completo y toda fila en cuarentena con su regla": true,
+    "drivers: sin claves repetidas ni nulas en Silver": true,
+    "drivers: Bronze = reemplazada + Silver + cuarentena + superseded + duplicado": true,
+    "drivers: Silver y cuarentena coinciden con el cálculo independiente": true,
+    "drivers: dq_extractions coincide con Bronze": true,
+    "drivers: linaje completo y toda fila en cuarentena con su regla": true,
+    "laps: sin claves repetidas ni nulas en Silver": true,
+    "laps: Bronze = reemplazada + Silver + cuarentena + superseded + duplicado": true,
+    "laps: Silver y cuarentena coinciden con el cálculo independiente": true,
+    "laps: dq_extractions coincide con Bronze": true,
+    "laps: linaje completo y toda fila en cuarentena con su regla": true,
+    "stints: sin claves repetidas ni nulas en Silver": true,
+    "stints: Bronze = reemplazada + Silver + cuarentena + superseded + duplicado": true,
+    "stints: Silver y cuarentena coinciden con el cálculo independiente": true,
+    "stints: dq_extractions coincide con Bronze": true,
+    "stints: linaje completo y toda fila en cuarentena con su regla": true,
+    "pit_stops: sin claves repetidas ni nulas en Silver": true,
+    "pit_stops: Bronze = reemplazada + Silver + cuarentena + superseded + duplicado": true,
+    "pit_stops: Silver y cuarentena coinciden con el cálculo independiente": true,
+    "pit_stops: dq_extractions coincide con Bronze": true,
+    "pit_stops: linaje completo y toda fila en cuarentena con su regla": true,
+    "race_control: sin claves repetidas ni nulas en Silver": true,
+    "race_control: Bronze = reemplazada + Silver + cuarentena + superseded + duplicado": true,
+    "race_control: Silver y cuarentena coinciden con el cálculo independiente": true,
+    "race_control: dq_extractions coincide con Bronze": true,
+    "race_control: linaje completo y toda fila en cuarentena con su regla": true,
+    "weather: sin claves repetidas ni nulas en Silver": true,
+    "weather: Bronze = reemplazada + Silver + cuarentena + superseded + duplicado": true,
+    "weather: Silver y cuarentena coinciden con el cálculo independiente": true,
+    "weather: dq_extractions coincide con Bronze": true,
+    "weather: linaje completo y toda fila en cuarentena con su regla": true,
+    "hay métricas de expectativas": true,
+    "es una corrida distinta de la anterior": true,
+    "conteos iguales a los de la corrida anterior (CA-06)": true
+  }
+}
