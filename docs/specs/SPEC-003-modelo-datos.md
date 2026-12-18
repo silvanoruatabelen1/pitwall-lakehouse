@@ -24,7 +24,7 @@ Una tabla por endpoint (`bronze.laps`, `bronze.stints`, …), cargada con Auto L
 | `race_control` | un mensaje de dirección de carrera | `session_key, date, hash(message)` | category, flag, scope, lap_number |
 | `weather` | una medición | `session_key, date` | air_temperature, track_temperature, rainfall (booleano: la fuente entrega 0 o 1) |
 
-Cada tabla Silver tiene su par `*_quarantine` con los registros que violan expectativas bloqueantes y la columna `_failed_rules`.
+Cada tabla Silver tiene su par `*_quarantine` con los registros que violan expectativas bloqueantes y la columna `_failed_rules`. La tabla `pit_stops` sale del endpoint `pit`. La clave de `race_control` usa `message_hash = sha2(message, 256)` y conserva `message`. `drivers` no guarda `country_code` (obsoleto). `stints` agrega `overlaps_previous_stint` (DQ-05). `dq_pit_coverage` (DQ-07) y `dq_extractions` (filas de Bronze de extracciones reemplazadas) son vistas de control, no entidades.
 
 Notas de S1 sobre `pit_stops`: `pit_duration` figura como obsoleto en la documentación de OpenF1 y en la muestra fue igual a `lane_duration` en 404 de 404 paradas, por eso no se guarda; `stop_duration` es nulo en el 65,84 % de las paradas y no se usa para métricas. `pit` no cubre todas las carreras: hay una carrera de 2023 sin filas pese a tener 65 vueltas de salida registradas.
 
@@ -60,16 +60,19 @@ erDiagram
 | Id | Regla | Acción en Lakeflow |
 |---|---|---|
 | DQ-01 | Claves no nulas | Bloqueante: a cuarentena |
-| DQ-02 | Clave única tras deduplicar | Deduplicación por clave quedándose con el registro del archivo más reciente: `_file_modified_at` y, ante empate, `_source_file` |
+| DQ-02 | Clave única tras deduplicar | Deduplicación por clave quedándose con el registro del archivo más reciente: `_file_modified_at` y, ante empate, `_source_file`. Dentro del archivo más reciente: las copias idénticas se colapsan en una y se cuentan; si difieren, todas van a cuarentena (no hay forma objetiva de elegir) |
 | DQ-03 | `lap_duration` nulo o fuera de rango plausible (menor a 60 s o mayor a 200 s; umbral global provisional, el perfil por circuito está en el contrato) | Advertencia: se conserva en Silver y se excluye de vueltas limpias |
 | DQ-04 | `compound` en SOFT, MEDIUM, HARD, INTERMEDIATE, WET | Advertencia |
-| DQ-05 | Rangos de stints sin solapamiento por piloto | Advertencia (consulta de control) |
-| DQ-06 | Integridad referencial: toda vuelta tiene piloto y sesión | Bloqueante: a cuarentena |
-| DQ-07 | Cobertura de `pit` por carrera: sesión con vueltas de salida registradas y sin filas en `pit` [agregada en 0.2; en el contrato de datos figura como DQ-10, ver la pregunta de la sección 9] | Advertencia (reporte de cobertura) |
+| DQ-05 | Rangos de stints sin solapamiento por piloto | Advertencia, tres expectativas: sin solapamiento, límites no nulos y rango no vacío (un stint con `lap_end < lap_start` no solapa, pero se cuenta) |
+| DQ-06 | Integridad referencial: toda vuelta tiene piloto y sesión (la clave existe en la extracción de `drivers` y `sessions`, aunque esa fila esté en cuarentena) | Bloqueante: a cuarentena |
+| DQ-07 | Cobertura de `pit` por carrera: sesión con vueltas de salida registradas y sin filas en `pit` [agregada en 0.2; en el contrato de datos figura como DQ-10, ver la pregunta de la sección 9] | Advertencia (vista `dq_pit_coverage`) |
+
+**Tolerancia de cuarentena.** Si las reglas bloqueantes (DQ-01, DQ-02 y DQ-06) mandan a cuarentena más del 1 % de las filas de la última extracción de una tabla, la actualización falla (`expect_or_fail` sobre `checked_<tabla>`): esa tabla Silver y su cuarentena no se refrescan y conservan su último estado bueno, y el job se detiene antes de Gold (SPEC-002 §5). Las advertencias (DQ-03, DQ-04, DQ-05 y DQ-07) no cuentan. El umbral es `QUARANTINE_TOLERANCE` en `src/pitwall/silver.py`.
 
 ## 7. Carga
 - Bronze: Auto Loader con checkpoint; cada archivo se procesa una sola vez.
-- Silver: Lakeflow Declarative Pipelines con deduplicación por clave (AUTO CDC / `MERGE` según convenga, decidir en ADR). Cuando un par se extrajo más de una vez (`force`, un catálogo que cambió o una reescritura después de una falla), Silver toma sólo la última extracción de cada (sesión, endpoint), o (temporada, catálogo), antes de deduplicar, para no conservar filas que la fuente borró. El orden es por `_file_modified_at` y después por `_source_file`, que sólo desempata de forma determinista; no se usa `_ingested_at`, que es la hora de carga y puede empatar al recargar Bronze [diseñado, no medido].
+- Silver: Lakeflow Declarative Pipelines con vistas materializadas, sin AUTO CDC ni `MERGE` ([ADR-004](../decisions/ADR-004-silver-con-vistas-materializadas.md)). Orden de las etapas: última extracción, validación y deduplicación. Cuando un par se extrajo más de una vez (`force`, un catálogo que cambió o una reescritura después de una falla), Silver toma sólo la última extracción de cada (sesión, endpoint), o (temporada, catálogo), antes de validar, para no conservar filas que la fuente borró; una extracción es el directorio del archivo (temporada y `session_key` de la ruta, no del contenido). El orden es por `_file_modified_at` y después por `_source_file`, que sólo desempata de forma determinista; no se usa `_ingested_at`, que es la hora de carga y puede empatar al recargar Bronze [diseñado, no medido].
+- **Límite:** una re-extracción que devuelve 0 filas no deja archivo (SPEC-001), así que Silver no la ve y conserva las filas de la extracción anterior. El manifiesto de 2024 y 2025 no tiene ningún caso (0 `EMPTY` y 0 `SUCCEEDED` con `record_count` 0) [límite conocido, sin resolver].
 - Gold: recálculo completo con `CREATE OR REPLACE TABLE` mientras el volumen lo permita [SUPUESTO: decenas de MB; el contrato mide el volumen sobre la muestra].
 
 ## 8. Criterios de aceptación
