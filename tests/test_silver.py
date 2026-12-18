@@ -8,11 +8,11 @@ from pathlib import Path
 
 import pytest
 
-from pitwall import silver as silver_module
 from pitwall.bronze import ENDPOINTS
 
-pytest.importorskip("pyspark")
+pytest.importorskip("pyspark")  # el job `quality` del CI no instala PySpark
 
+from pitwall import silver as silver_module  # noqa: E402
 from pitwall.silver import (  # noqa: E402
     BY_NAME,
     PIT_COVERAGE_RULE,
