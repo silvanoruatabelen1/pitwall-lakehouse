@@ -1,0 +1,34 @@
+resources:
+  jobs:
+    pitwall_job:
+      name: pitwall_job
+      max_concurrent_runs: 1 # un solo escritor por checkpoint
+      queue:
+        enabled: true
+      email_notifications:
+        on_failure:
+          - ${workspace.current_user.userName} # se resuelve al desplegar, no queda en el repo
+      tasks:
+        - task_key: bronze
+          # Sin clúster declarado: la tarea corre en serverless.
+          notebook_task:
+            notebook_path: ../pipelines/bronze_ingest.py
+            base_parameters:
+              src_path: ${workspace.file_path}/src
+              landing_path: /Volumes/pitwall/raw/landing/openf1
+              state_path: ${resources.volumes.autoloader_state.volume_path}
+              target_schema: pitwall.bronze
+          max_retries: 2 # SPEC-002 §5
+          # Sin esto serverless suma sus propios reintentos a los dos declarados.
+          disable_auto_optimization: true
+          timeout_seconds: 1800
+
+        - task_key: silver
+          depends_on:
+            - task_key: bronze # Silver nunca corre sobre un Bronze que falló
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.silver.id}
+            full_refresh: false # las vistas materializadas se actualizan, no se recalculan a mano
+          max_retries: 1 # SPEC-002 §5
+          disable_auto_optimization: true
+          timeout_seconds: 1800
