@@ -1,14 +1,18 @@
-# S5 · Validación de Gold contra fuentes públicas (CA-03, CA-04)
+# S5 · Validación de Gold contra fuentes públicas
 
-Consultado el 23/12/2026. Se compara sólo el orden de magnitud: los métodos difieren (ver abajo).
+Consultado el 23/12/2026.
 
-## 1. Lo que sí está verificado: la duración del paso por boxes
+**CA-03 no se cumplió.** Pide que `fct_pit_loss` coincida en orden de magnitud con valores públicos
+para dos circuitos. No encontré una fuente con cifras de pérdida en boxes por circuito que pudiera
+abrir y leer (§2), así que no hay comparación que archivar. Lo que sí quedó verificado es la
+duración del paso por boxes contra la FIA (§1) y la coherencia interna de la pérdida (§2).
+
+## 1. Duración del paso por boxes, contra la FIA
 
 Fuente: FIA, *Race Pit Stop Summary* del Gran Premio de Austria 2024 (Spielberg, 30/06/2024),
 `https://api.fia.com/sites/default/files/2024_11_aut_f1_r0_timing_racepitstopsummary_v01.pdf`.
-La columna `DURATION` es el tiempo en el carril de boxes.
-
-Se cruzó fila por fila (piloto y vuelta) con `pitwall.silver.pit_stops.lane_duration` de OpenF1:
+La columna `DURATION` es el tiempo en el carril de boxes. Se cruzó fila por fila (piloto y vuelta)
+con `pitwall.silver.pit_stops.lane_duration`:
 
 | | |
 |---|---|
@@ -18,37 +22,26 @@ Se cruzó fila por fila (piloto y vuelta) con `pitwall.silver.pit_stops.lane_dur
 | Diferencia OpenF1 − FIA | entre −0,099 s y 0,000 s (media −0,052 s) |
 | Mediana | FIA 21,692 s, OpenF1 21,600 s |
 
-OpenF1 publica la misma duración truncada a 0,1 s. Es evidencia de que el conjunto de filas de `pit`
-y el `lane_duration` son confiables en esa carrera. **No valida la pérdida en boxes**: la FIA no
-publica ese número.
+OpenF1 publica la misma duración truncada a 0,1 s. Es evidencia de que las filas de `pit` y
+`lane_duration` son confiables en esa carrera, y sólo en esa. **No valida la pérdida en boxes.** El
+cruce fila por fila no se archiva: el aviso de derechos del PDF no permite reproducir sus datos.
 
-## 2. Pérdida en boxes por circuito: sin fuente pública verificada
+## 2. Pérdida en boxes por circuito
 
-No encontré una fuente que pudiera abrir y leer con cifras de pérdida en boxes por circuito con
-fecha y método:
-- `flowracers.com/blog/f1-free-pit-stop/` resultó ser una página de venta de pósters, sin tabla.
-- `flowracers.com/?p=10084` devuelve 404.
-- Las notas de Sky Sports, F1.com y Michelin leídas sólo traen límites de velocidad o consumo de
-  combustible, no pérdida por circuito.
-- Los resúmenes oficiales de paradas (FIA/F1.com) dan tiempos de carril, como en §1, no la pérdida.
+Intenté leer: `flowracers.com/blog/f1-free-pit-stop/` (una tienda de pósters, sin tabla),
+`flowracers.com/?p=10084` (404), Sky Sports, F1.com y Michelin (límites de velocidad y consumo de
+combustible, sin pérdida por circuito) y los resúmenes oficiales de paradas (tiempos de carril, como
+en §1). Un buscador devolvió cifras sueltas de una tabla de flowracers.com que no pude abrir, sin
+temporada ni método; **no las uso como referencia**.
 
-Lo único con cifras por circuito son fragmentos que devolvió un buscador de una tabla de
-flowracers.com que **no pude abrir**: sin temporada, sin método. No es una fuente verificada y lo
-cito sólo como orientación:
-
-| Circuito | Fragmento de buscador (sin verificar) | Gold, mediana de la muestra principal | Paradas | Carreras |
-|---|---|---|---|---|
-| Sakhir (Bahrain) | 24,3 s | 24,1 s (p25 23,0, p75 25,2; 2024: 24,4; 2025: 23,3) | 68 | 2 |
-| Monza | 23,7 s | 25,7 s (p25 24,0, p75 27,4; 2024: 26,2; 2025: 24,6) | 48 | 2 |
-
-Los dos circuitos tienen carreras sin bandera roja ni lluvia. El orden de magnitud coincide (24 s
-contra 24 s y 25 s contra 24 s); no se puede decir más que eso. En Spielberg y Hungaroring no hay
-ninguna cifra pública que contrastar. Sus medianas de Gold (21,3 s y 20,3 s) quedan sin validar.
-
-Por qué sólo vale el orden de magnitud: la tabla del fragmento no dice si mide la pérdida contra una
-vuelta lenta o contra una de ritmo, ni si descuenta el efecto de neumáticos nuevos. Gold mide la
-vuelta de entrada más la de salida menos dos veces la mediana de las vueltas limpias del mismo piloto
-en los stints vecinos.
+Lo que sí se puede decir de la pérdida de Gold, sin fuente externa:
+- Mediana de la muestra principal en circuitos sin roja ni lluvia: Sakhir 24,1 s, Monza 25,7 s,
+  Spielberg 21,3 s, Hungaroring 20,3 s. Cada una cerca de la mediana de `lane_duration` de su
+  circuito (24,8; 24,7; 21,6; 21,7 s), como se espera de una pérdida cuyo orden lo fija el carril.
+- Cambiar la línea base por la mediana de cada stint por separado mueve la mediana de la muestra principal de 22,60 a 22,67 s y cada parada 0,5 s (p95 1,8 s; `verificacion.md` §5).
+- La muestra principal tiene valores entre 10,8 s y 108,8 s (`verificacion.md` §5). Los extremos
+  son incidentes en la vuelta de entrada o de salida: por eso la cifra por circuito es la mediana.
+  El mínimo de 10,8 s está sin investigar.
 
 ## 3. Corrección por combustible
 
@@ -60,4 +53,10 @@ No hay valor verificado en s/kg. Lo que sí está leído:
   da el efecto en segundos.
 
 Por eso `fuel_effect_s_per_lap` queda en 0 con estado `supuesto` en `model_params` (ADR-005). La
-pendiente que se publica como principal es la sin corregir.
+pendiente que se publica como principal es la sin corregir, y no es degradación pura.
+
+## 4. CA-04
+
+`agg_degradation` informa pendiente, vueltas, stints, error estándar y dispersión por celda. Como
+chequeo de cordura, el orden de las medianas por compuesto es el esperado: SOFT +0,015, MEDIUM
++0,004 y HARD −0,011 s/vuelta (con el combustible sin corregir).
