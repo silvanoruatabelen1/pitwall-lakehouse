@@ -69,8 +69,14 @@ def register(spark, name, rows):
     values_df(spark, [nulls], DDL[name]).where("1 = 0").createOrReplaceTempView(f"silver_{name}")
 
 
-def run_gold(spark, laps, end, stints, pits=(), control=(), rainfall=False, patch=None):
+def run_gold(
+    spark, laps, end, stints, pits=(), control=(), rainfall=False, patch=None, weather=None
+):
     """Corre los ocho archivos de Gold en orden y devuelve las filas de cada tabla por nombre.
+
+    `stints` son (stint_number, compound, lap_start, lap_end, tyre_age_at_start) del piloto 1, o
+    con el piloto al principio. `weather` reemplaza la única medición de `rainfall` por una lista
+    de (instante, lluvia).
 
     `patch` es {tabla: (viejo, nuevo)} para cambiar un texto del SQL; falla si no lo encuentra,
     así una prueba no pasa sin haber tocado nada.
@@ -81,13 +87,14 @@ def run_gold(spark, laps, end, stints, pits=(), control=(), rainfall=False, patc
         "sessions",
         [(SESSION, 1, 2024, "Race", 19, "Spielberg", False, end)],
     )
-    register(spark, "drivers", [(SESSION, 1)])
+    drivers = sorted({row[1] for row in laps})
+    register(spark, "drivers", [(SESSION, d) for d in drivers])
     register(spark, "laps", laps)
-    register(spark, "stints", [(SESSION, 1, *s) for s in stints])
+    register(spark, "stints", [(SESSION, *s) if len(s) == 6 else (SESSION, 1, *s) for s in stints])
     register(spark, "pit_stops", pits)
     finish = (SESSION, end, "Flag", "CHEQUERED", "CHEQUERED FLAG", None)
     register(spark, "race_control", [*control, finish])
-    register(spark, "weather", [(SESSION, T0, rainfall)])
+    register(spark, "weather", [(SESSION, t, r) for t, r in (weather or [(T0, rainfall)])])
 
     # Una vista temporal se vuelve a calcular entera, con todo lo de aguas arriba, en cada acción.
     # Materializar cada tabla al crearla (`localCheckpoint`) y reemplazar la vista por el resultado
@@ -111,12 +118,14 @@ def run_gold(spark, laps, end, stints, pits=(), control=(), rainfall=False, patc
     return result
 
 
-def standard(spark, stints=TWO_STINTS, out_laps=(11,), pits=(10,), control=None, **kwargs):
+def standard(
+    spark, stints=TWO_STINTS, out_laps=(11,), pits=(10,), control=None, weather=None, **kw
+):
     """La parada de referencia, con las variantes que cada prueba cambia."""
     laps, starts, end = lap_table(DURATIONS, out_laps)
     controls = control(starts) if control else []
     stops = [pit(lap, starts) for lap in pits]
-    return starts, run_gold(spark, laps, end, stints, stops, controls, **kwargs)
+    return starts, run_gold(spark, laps, end, stints, stops, controls, weather=weather, **kw)
 
 
 def by_type(gold):
@@ -324,3 +333,123 @@ def test_dim_circuit_y_cobertura_de_la_carrera(spark):
         "completa",
     )
     assert (cov["pit_rows"], cov["out_laps"], cov["stops_main"]) == (1, 1, 1)
+
+
+def test_una_sola_medición_con_lluvia_no_moja_una_carrera_con_slicks(spark):
+    # Una medición al final (la vuelta 20 arranca con lluvia): 1 de 20 vueltas, bajo el umbral.
+    _, starts, _ = lap_table(DURATIONS)
+    weather = [(T0, False), (starts[20], True)]
+    _, gold = standard(spark, weather=weather)
+    assert gold["fct_pit_loss"][0]["race_is_wet"] is False
+    assert gold["fct_pit_loss"][0]["in_main_figure"] is True
+    # Con lluvia desde la vuelta 15 son 6 de 20 vueltas y la carrera pasa a mojada.
+    weather = [(T0, False), (starts[15], True)]
+    _, gold = standard(spark, weather=weather)
+    assert gold["fct_pit_loss"][0]["race_is_wet"] is True
+
+
+def test_salida_marcada_sin_fila_de_pit_invalida_la_vuelta_de_entrada(spark):
+    _, gold = standard(spark, pits=())
+    assert 10 not in clean_lap_numbers(gold) and 11 not in clean_lap_numbers(gold)
+    assert gold["pit_loss_coverage"][0]["pit_status"] == "sin_pit"
+
+
+def test_salida_marcada_en_la_misma_vuelta_del_pit_no_invalida_la_anterior(spark):
+    """En 108 pasos de 2024-2025 la marca de salida cae en L y no en L+1."""
+    _, gold = standard(spark, out_laps=(10,))
+    assert 9 in clean_lap_numbers(gold)
+
+
+def test_carrera_sin_paradas_ni_salidas_no_figura_con_cobertura_completa(spark):
+    _, gold = standard(spark, pits=(), out_laps=())
+    [cov] = gold["pit_loss_coverage"]
+    assert cov["pit_status"] == "sin_datos" and cov["laps_status"] == "completa"
+
+
+def test_entrada_dentro_de_la_vuelta_de_entrada(spark):
+    laps, starts, end = lap_table(DURATIONS, (11,))
+    far = (SESSION, 1, 10, starts[11] + timedelta(seconds=3), 200.0)  # entra 197 s antes de L+1
+    gold = run_gold(spark, laps, end, TWO_STINTS, [far])
+    assert gold["fct_pit_loss"][0]["entry_in_lap"] is False
+    _, gold = standard(spark)
+    assert gold["fct_pit_loss"][0]["entry_in_lap"] is True
+
+
+def test_paso_largo_se_marca_y_se_conserva_pero_no_va_en_la_cifra_principal(spark):
+    laps, starts, end = lap_table(DURATIONS, (11,))
+    stop = (SESSION, 1, 10, starts[11] + timedelta(seconds=3), 75.0)
+    gold = run_gold(spark, laps, end, TWO_STINTS, [stop])
+    [row] = gold["fct_pit_loss"]
+    assert row["lane_over_60s"] is True and row["pit_loss_s"] is not None
+    assert row["in_main_figure"] is False
+
+
+def test_sin_cambio_de_stint_no_es_una_parada_de_la_cifra_principal(spark):
+    _, gold = standard(spark, stints=[(1, "MEDIUM", 1, 20, 0)])
+    [row] = gold["fct_pit_loss"]
+    assert row["has_tyre_change"] is False and row["in_main_figure"] is False
+    assert row["pit_loss_s"] == pytest.approx(28.0)
+
+
+def test_referencia_insuficiente_si_no_quedan_vueltas_limpias_de_los_stints_vecinos(spark):
+    durations = DURATIONS | {n: 250.0 for n in (*range(2, 10), *range(12, 21))}
+    laps, starts, end = lap_table(durations, (11,))
+    gold = run_gold(spark, laps, end, TWO_STINTS, [pit(10, starts)])
+    [row] = gold["fct_pit_loss"]
+    assert row["exclusion_reason"] == "referencia_insuficiente" and row["pit_loss_s"] is None
+
+
+def test_un_virtual_solo_no_descarta_la_vuelta_de_relanzamiento(spark):
+    def control(s):
+        return [
+            event(s, 5, "VIRTUAL SAFETY CAR DEPLOYED"),
+            event(s, 8, "VIRTUAL SAFETY CAR ENDING"),
+        ]
+
+    _, gold = standard(spark, control=control, pits=(15,), out_laps=(16,))
+    assert by_type(gold)["VIRTUAL_SAFETY_CAR"]["closed_explicitly"] is True
+    numbers = clean_lap_numbers(gold)
+    assert 9 in numbers and not {5, 6, 7, 8} & set(numbers)
+
+
+def test_vocabulario_vsc_y_espacios_sobrantes_en_los_mensajes(spark):
+    def control(s):
+        return [event(s, 5, "  VSC DEPLOYED  "), event(s, 8, "VSC ENDING")]
+
+    _, gold = standard(spark, control=control, pits=(15,), out_laps=(16,))
+    assert by_type(gold)["VIRTUAL_SAFETY_CAR"]["closed_by"] == "VSC_ENDING"
+
+
+def test_roja_y_sesión_abortada_son_un_solo_periodo(spark):
+    def control(s):
+        return [
+            event(s, 8, "RED FLAG", category="Flag", flag="RED"),
+            event(s, 8, "SESSION ABORTED", offset=12),
+            event(s, 12, "SESSION STARTED"),
+        ]
+
+    _, gold = standard(spark, control=control, pits=(15,), out_laps=(16,))
+    reds = [r for r in gold["race_control_periods"] if r["period_type"] == "RED_FLAG"]
+    assert len(reds) == 1 and reds[0]["closed_explicitly"] is True
+
+
+def test_auto_de_seguridad_que_termina_con_la_carrera_cierra_en_la_bandera_a_cuadros(spark):
+    def control(s):
+        return [event(s, 18, "SAFETY CAR DEPLOYED")]
+
+    starts, gold = standard(spark, control=control, pits=(), out_laps=())
+    [sc] = gold["race_control_periods"]
+    assert sc["closed_by"] == "FINISH" and sc["closed_explicitly"] is False
+
+
+def test_dos_pilotos_no_mezclan_su_referencia(spark):
+    """Un join sin `driver_number` mezclaría los ritmos de 90 y 100 s y se vería acá."""
+    laps1, starts1, end1 = lap_table(DURATIONS, (11,), driver=1)
+    durations2 = {n: 100.0 for n in range(1, 21)} | {12: 110.0, 13: 118.0}
+    laps2, starts2, end2 = lap_table(durations2, (13,), driver=2)
+    stints = [*TWO_STINTS, (2, 1, "SOFT", 1, 12, 0), (2, 2, "HARD", 13, 20, 0)]
+    pits = [pit(10, starts1), pit(12, starts2, driver=2)]
+    gold = run_gold(spark, [*laps1, *laps2], max(end1, end2), stints, pits)
+    losses = {r["driver_number"]: r["pit_loss_s"] for r in gold["fct_pit_loss"]}
+    assert losses == {1: pytest.approx(28.0), 2: pytest.approx(28.0)}
+    assert gold["agg_pit_loss"][0]["n_stops_main"] == 2
