@@ -1,7 +1,10 @@
 -- Un paso por el carril de boxes (una fila de `pit_stops`). Responde P1.
 --
 --   pérdida = vuelta de entrada (L) + vuelta de salida (L+1) - 2 x mediana de las vueltas limpias
---             del piloto en los stints adyacentes (el que cubre L y el que cubre L+1)
+--             del piloto en los stints adyacentes (el que cubre L-1 y el que cubre L+2, abajo)
+--   La mediana es una sola para los dos stints. Medido sobre la muestra principal, restar la mediana
+--   de cada stint por separado (in + out - antes - después) mueve la mediana de 22,60 a 22,67 s y
+--   cada parada 0,5 s (p95 1,8 s): `evidence/s5/verificacion.md`.
 --
 -- · Entrada = L. Contraste del Paso 0 (1580 de 1585): `pit.date` es el instante de SALIDA del
 --   carril, y `pit.date - lane_duration` cae dentro de L.
@@ -53,6 +56,12 @@ laps AS (
     l1.lap_number IS NOT NULL AS exit_lap_exists,
     coalesce(l1.is_pit_out_lap, false) AS exit_lap_marked,
     l1.lap_duration AS out_lap_duration,
+    -- `pit.date - lane_duration` es la entrada estimada: 45 de 1646 pasos de 2024-2025 caen fuera de L
+    coalesce(
+      timestamp_micros(unix_micros(t.pit_date) - CAST(round(t.lane_duration * 1e6) AS BIGINT))
+        BETWEEN l0.date_start
+        AND timestamp_micros(unix_micros(l0.date_start) + CAST(round(l0.lap_duration * 1e6) AS BIGINT)),
+      false) AS entry_in_lap,
     l1.date_start AS out_lap_start,
     coalesce(pr.lap_number IS NOT NULL, false) OR coalesce(nx.lap_number IS NOT NULL, false)
       AS is_consecutive
@@ -146,7 +155,7 @@ joined AS (
     coalesce(s.under_red, false) AS under_red,
     coalesce(s.under_neutralization, false) AS under_neutralization,
     coalesce(wt.race_is_wet, false) AS race_is_wet,
-    w.lane_duration > p.long_s AS lane_over_60s,
+    coalesce(w.lane_duration > p.long_s, false) AS lane_over_60s,
     coalesce(w.stint_before IS NOT NULL AND w.stint_after IS NOT NULL
              AND w.stint_before <> w.stint_after, false) AS has_tyre_change,
     p.min_baseline
@@ -196,6 +205,7 @@ SELECT
   exclusion_reason IS NULL AS is_valid,
   exit_lap_exists,
   exit_lap_marked,
+  entry_in_lap,
   under_red,
   under_neutralization,
   race_is_wet,

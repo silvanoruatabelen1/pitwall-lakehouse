@@ -2,16 +2,19 @@
 --   · tiene duración plausible (DQ-03: model_params) y `date_start`;
 --   · no es la vuelta 1 (salida parada: 56 sin duración y 33 sin `date_start` en 2024-2025, y
 --     una duración distinta a la de ritmo de carrera);
---   · no es de salida de boxes (`is_pit_out_lap`) ni de entrada (hay una fila de `pit` en esa
---     vuelta, sea o no un cambio de neumáticos);
+--   · no es de salida de boxes (`is_pit_out_lap`) ni de entrada: hay una fila de `pit` en esa vuelta
+--     (sea o no un cambio de neumáticos) o la vuelta siguiente es de salida y no hay fila de `pit` en
+--     ninguna de las dos (una carrera sin cobertura de `pit`; en 2024-2025 no ocurre);
 --   · no se solapa en el tiempo con un período de auto de seguridad, virtual, relanzamiento
 --     detrás del auto de seguridad ni bandera roja (`race_control_periods`, por fecha);
 --   · no es la vuelta de relanzamiento: la primera vuelta de cada piloto que empieza después de
---     que terminó un auto de seguridad, un relanzamiento o una roja. Medido en el Paso de S5: esa
---     vuelta sale ~1,6 % más lenta que la mediana del stint (p50 1,016; p25-p75 1,006-1,028) y
---     de la segunda en adelante vuelve a 1,000. Tras un virtual no hay efecto (p50 1,000), así
---     que no se descarta;
+--     que terminó un auto de seguridad, un relanzamiento o una roja. Medido en una consulta
+--     exploratoria de S5 que no quedó archivada: esa vuelta sale ~1,6 % más lenta que la mediana del
+--     stint (p50 1,016; p25-p75 1,006-1,028) y de la segunda en adelante vuelve a 1,000. Tras un
+--     virtual no hay efecto (p50 1,000), así que no se descarta;
 --   · la cubre exactamente un stint con compuesto conocido (así se calcula la edad).
+-- La vuelta de entrada, además de ser excluida, hace que la anterior a una salida sin fila de `pit`
+-- no sea limpia: sin eso una carrera sin cobertura de `pit` dejaría vueltas de +20 s como limpias.
 -- Las vueltas con lluvia o con INTERMEDIATE/WET NO se descartan acá: se marcan (`rainfall`,
 -- `is_wet_compound`, `race_is_wet`) y `agg_degradation` decide qué hace con ellas.
 -- Edad del neumático al inicio de la vuelta = tyre_age_at_start + vuelta - lap_start.
@@ -19,7 +22,8 @@ CREATE OR REPLACE TABLE pitwall.gold.fct_clean_laps AS
 WITH p AS (
   SELECT
     max(CASE WHEN name = 'lap_duration_min_s' THEN value END) AS min_s,
-    max(CASE WHEN name = 'lap_duration_max_s' THEN value END) AS max_s
+    max(CASE WHEN name = 'lap_duration_max_s' THEN value END) AS max_s,
+    max(CASE WHEN name = 'wet_rain_laps_share' THEN value END) AS wet_share
   FROM pitwall.gold.model_params
 ),
 races AS (
@@ -39,7 +43,16 @@ laps AS (
   JOIN races r ON r.session_key = l.session_key
 ),
 in_laps AS (
-  SELECT DISTINCT session_key, driver_number, lap_number FROM pitwall.silver.pit_stops
+  SELECT session_key, driver_number, lap_number FROM pitwall.silver.pit_stops
+  UNION
+  SELECT o.session_key, o.driver_number, o.lap_number - 1
+  FROM pitwall.silver.laps o
+  WHERE o.is_pit_out_lap AND o.lap_number >= 2
+    AND NOT EXISTS (
+      SELECT 1 FROM pitwall.silver.pit_stops q
+      WHERE q.session_key = o.session_key AND q.driver_number = o.driver_number
+        AND (q.lap_number = o.lap_number - 1 OR q.lap_number = o.lap_number)
+    )
 ),
 neutral AS (
   SELECT l.session_key, l.driver_number, l.lap_number, true AS is_neutralized
@@ -96,14 +109,18 @@ with_stint AS (
     ON r.session_key = l.session_key AND r.driver_number = l.driver_number
    AND r.lap_number = l.lap_number
 ),
--- Carrera mojada: alguna vuelta con INTERMEDIATE o WET, o con lluvia al inicio de la vuelta.
--- `rainfall` solo no alcanza: con la lluvia ya terminada la pista sigue mojada y se corre con
--- INTERMEDIATE (Montreal 2024 e Interlagos 2024, cientos de vueltas con INTERMEDIATE sin lluvia).
+-- Carrera mojada: alguna vuelta con INTERMEDIATE o WET, o al menos `wet_rain_laps_share` de sus
+-- vueltas con lluvia al inicio. `rainfall` solo no alcanza en ninguno de los dos sentidos: con la
+-- lluvia ya terminada la pista sigue mojada y se corre con INTERMEDIATE (Montreal 2024 e Interlagos
+-- 2024, cientos de vueltas con INTERMEDIATE sin lluvia), y una sola medición con lluvia no moja una
+-- carrera que se corrió con slicks (Catalunya 2024, Miami 2025).
 wet_races AS (
-  SELECT session_key
-  FROM with_stint
-  GROUP BY session_key
-  HAVING bool_or(compound IN ('INTERMEDIATE', 'WET') OR rainfall)
+  SELECT w.session_key
+  FROM with_stint w
+  CROSS JOIN p
+  GROUP BY w.session_key, p.wet_share
+  HAVING bool_or(w.compound IN ('INTERMEDIATE', 'WET'))
+      OR avg(CASE WHEN w.rainfall THEN 1.0 ELSE 0.0 END) >= p.wet_share
 )
 SELECT
   w.session_key,

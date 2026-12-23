@@ -3,7 +3,7 @@
 -- Pendiente = cuántos segundos más lenta se vuelve una vuelta por cada vuelta de edad del neumático,
 -- DENTRO de un mismo stint: tanto la duración como la edad se centran en la media de su stint
 -- (piloto, sesión, stint) y sobre eso se calcula `regr_slope`. Así se descuenta el ritmo propio del
--- piloto y del auto. Sin centrar, la pendiente agrupada de MEDIUM salía -0,15 s/vuelta (-0,02
+-- piloto y del auto. Sin centrar, la pendiente agrupada de MEDIUM salía -0,14 s/vuelta (-0,02
 -- centrada): las vueltas de más edad son de stints largos, de la parte final de la carrera, con
 -- menos combustible y la pista más rápida. Ver ADR-005.
 --

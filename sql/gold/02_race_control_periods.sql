@@ -14,7 +14,9 @@
 -- llega después no se mira. `closed_explicitly` es falso si el período terminó por otra razón que
 -- su propio mensaje de cierre (p. ej. la carrera terminó bajo auto de seguridad).
 -- Las vueltas se asignan por FECHA (el lap_number de un mensaje es el del líder, no el de cada
--- piloto).
+-- piloto). El final de un auto de seguridad es el mensaje `IN THIS LAP`, no el momento en que se va
+-- de la pista: la vuelta que sigue cae como vuelta de relanzamiento en `fct_clean_laps`.
+-- `SAFETY CAR THROUGH THE PIT LANE` (2 casos en 2024-2025) no abre ni cierra nada.
 CREATE OR REPLACE TABLE pitwall.gold.race_control_periods AS
 WITH races AS (
   SELECT session_key, date_end
@@ -26,10 +28,10 @@ classified AS (
     c.session_key,
     c.date,
     CASE
-      WHEN upper(c.message) RLIKE '^(VIRTUAL SAFETY CAR|VSC) DEPLOYED' THEN 'VSC_DEPLOYED'
-      WHEN upper(c.message) RLIKE '^(VIRTUAL SAFETY CAR|VSC) ENDING' THEN 'VSC_ENDING'
-      WHEN upper(c.message) RLIKE '^SAFETY CAR DEPLOYED' THEN 'SC_DEPLOYED'
-      WHEN upper(c.message) RLIKE '^SAFETY CAR IN THIS LAP' THEN 'SC_IN_THIS_LAP'
+      WHEN upper(trim(c.message)) RLIKE '^(VIRTUAL SAFETY CAR|VSC) DEPLOYED' THEN 'VSC_DEPLOYED'
+      WHEN upper(trim(c.message)) RLIKE '^(VIRTUAL SAFETY CAR|VSC) ENDING' THEN 'VSC_ENDING'
+      WHEN upper(trim(c.message)) RLIKE '^SAFETY CAR DEPLOYED' THEN 'SC_DEPLOYED'
+      WHEN upper(trim(c.message)) RLIKE '^SAFETY CAR IN THIS LAP' THEN 'SC_IN_THIS_LAP'
       WHEN upper(trim(c.message)) = 'SESSION ABORTED'
         OR (c.category = 'Flag' AND c.flag = 'RED') THEN 'RED'
       WHEN upper(trim(c.message)) = 'SESSION STARTED' THEN 'SESSION_STARTED'

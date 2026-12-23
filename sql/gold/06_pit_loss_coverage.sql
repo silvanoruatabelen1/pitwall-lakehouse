@@ -1,5 +1,7 @@
 -- Cobertura de `pit` y de `laps` por carrera, y qué fue pasando con sus paradas (CA-03).
---   pit_status: 'sin_pit'  hay vueltas de salida y ninguna fila de `pit` (DQ-07),
+--   pit_status: 'sin_datos' ni filas de `pit` ni vueltas de salida (una carrera sin paradas, o sin
+--                          vueltas: no se puede decir que la cobertura sea completa),
+--               'sin_pit'  hay vueltas de salida y ninguna fila de `pit` (DQ-07),
 --               'parcial'  hay vueltas de salida (desde la 2) sin fila de `pit` en la vuelta
 --                          anterior, que es lo que deja una cobertura parcial,
 --               'completa' ninguna de las dos.
@@ -66,11 +68,14 @@ SELECT
   coalesce(lc.drivers_with_laps, 0) AS drivers_with_laps,
   coalesce(lc.laps_rows, 0) AS laps_rows,
   coalesce(lc.laps_missing, 0) AS laps_missing,
-  CASE WHEN coalesce(lc.laps_missing, 0) > 0 THEN 'con_huecos' ELSE 'completa' END AS laps_status,
+  CASE WHEN coalesce(lc.drivers_with_laps, 0) = 0 THEN 'sin_vueltas'
+       WHEN coalesce(lc.laps_missing, 0) > 0 THEN 'con_huecos'
+       ELSE 'completa' END AS laps_status,
   coalesce(s.pit_rows, 0) AS pit_rows,
   coalesce(e.out_laps, 0) AS out_laps,
   coalesce(e.out_laps_without_pit, 0) AS out_laps_without_pit,
-  CASE WHEN coalesce(s.pit_rows, 0) = 0 AND coalesce(e.out_laps, 0) > 0 THEN 'sin_pit'
+  CASE WHEN coalesce(s.pit_rows, 0) = 0 AND coalesce(e.out_laps, 0) = 0 THEN 'sin_datos'
+       WHEN coalesce(s.pit_rows, 0) = 0 THEN 'sin_pit'
        WHEN coalesce(e.out_laps_without_pit, 0) > 0 THEN 'parcial'
        ELSE 'completa' END AS pit_status,
   coalesce(s.pit_rows_exit_marked, 0) AS pit_rows_exit_marked,

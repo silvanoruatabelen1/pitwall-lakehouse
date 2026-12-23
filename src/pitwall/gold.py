@@ -23,7 +23,7 @@ SILVER, GOLD = "pitwall.silver", "pitwall.gold"
 class GoldTable:
     name: str
     keys: tuple[str, ...]  # clave natural: no puede repetirse ni ser nula
-    file: str = ""
+    file: str
 
     @property
     def path(self) -> Path:
@@ -59,7 +59,11 @@ def read_sql(table: GoldTable) -> str:
 
 
 def statement(table: GoldTable) -> str:
-    """La sentencia lista para ejecutar: el archivo sin comentarios de línea ni `;` final."""
+    """La sentencia lista para ejecutar: el archivo sin comentarios de línea ni `;` final.
+
+    Sólo saca las líneas que son enteramente un comentario `--`; un comentario al final de una
+    línea de código se queda y es válido en SQL.
+    """
     lines = [ln for ln in read_sql(table).splitlines() if not ln.lstrip().startswith("--")]
     return "\n".join(lines).strip().rstrip(";").strip()
 
