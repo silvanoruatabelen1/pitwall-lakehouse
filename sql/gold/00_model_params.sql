@@ -1,0 +1,27 @@
+-- Parámetros del modelo de Gold: el único lugar donde viven los umbrales y la corrección por combustible.
+-- Cualquier otro SQL de Gold los lee de aquí; no repite números.
+CREATE OR REPLACE TABLE pitwall.gold.model_params AS
+SELECT * FROM VALUES
+  -- Plausibilidad de la duración de una vuelta (SPEC-003 DQ-03, umbral global provisional).
+  ('lap_duration_min_s', 60.0D, 's', 'regla',
+   'SPEC-003 DQ-03: una vuelta de menos de 60 s no es plausible'),
+  ('lap_duration_max_s', 200.0D, 's', 'regla',
+   'SPEC-003 DQ-03: una vuelta de más de 200 s no es una vuelta de carrera'),
+  -- Paso por boxes largo (contrato de datos H9): se marca, no se descarta por esto solo.
+  ('lane_duration_long_s', 60.0D, 's', 'regla',
+   'Contrato de datos H9: paso por el carril de más de 60 s'),
+  -- Mínimo de vueltas limpias de referencia para calcular la pérdida de una parada.
+  ('min_baseline_laps', 3.0D, 'vueltas', 'regla',
+   'Con menos vueltas limpias en los stints adyacentes la mediana no es una referencia'),
+  -- Una celda de degradación (compuesto x circuito x temporada) es confiable con al menos estas
+  -- vueltas y stints. Umbrales de partida, sin sustento estadístico fino: con 5 stints la
+  -- pendiente todavía varía mucho de una celda a otra (ver el error estándar publicado).
+  ('degradation_min_laps', 60.0D, 'vueltas', 'regla',
+   'Celda de agg_degradation con menos vueltas: no confiable'),
+  ('degradation_min_stints', 5.0D, 'stints', 'regla',
+   'Celda de agg_degradation con menos stints: no confiable'),
+  -- Corrección por combustible: segundos que se gana por vuelta al quemar combustible.
+  -- SUPUESTO sin fuente verificada en este repositorio: ver ADR-005. Con 0 no se corrige.
+  ('fuel_effect_s_per_lap', 0.0D, 's/vuelta', 'supuesto',
+   'ADR-005: pendiente de fuente pública; 0 = sin corrección')
+AS t(name, value, unit, status, source);
