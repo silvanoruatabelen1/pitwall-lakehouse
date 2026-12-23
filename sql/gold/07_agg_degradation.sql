@@ -81,12 +81,13 @@ SELECT
   tyre_age_max,
   slope_s_per_lap,
   slope_fuel_corrected_s_per_lap,
-  -- Grados de libertad: n vueltas menos un promedio por stint menos la pendiente.
+  -- Grados de libertad: n vueltas menos un promedio por stint menos la pendiente. `greatest(.., 0)`:
+  -- con un ajuste casi perfecto el redondeo deja la suma de residuos en -1e-14 y `sqrt` daría NaN.
   CASE WHEN n_laps - n_stints - 1 > 0 AND sxx > 0
-       THEN sqrt(((syy - slope_s_per_lap * sxy) / (n_laps - n_stints - 1)) / sxx)
+       THEN sqrt(greatest(syy - slope_s_per_lap * sxy, 0.0D) / (n_laps - n_stints - 1) / sxx)
   END AS slope_stderr_s_per_lap,
   CASE WHEN n_laps - n_stints - 1 > 0
-       THEN sqrt((syy - slope_s_per_lap * sxy) / (n_laps - n_stints - 1))
+       THEN sqrt(greatest(syy - slope_s_per_lap * sxy, 0.0D) / (n_laps - n_stints - 1))
   END AS residual_stddev_s,
   lap_duration_stddev_s,
   n_laps >= min_laps AND n_stints >= min_stints AS is_reliable
