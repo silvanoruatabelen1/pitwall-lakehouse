@@ -1,4 +1,5 @@
 name,value,unit,status,source
+baseline_drift_max_s,2.0,s,supuesto,Umbral de partida: 9 de 1011 paradas de la muestra principal lo superan (evidence/s5/minimo_perdida.md)
 degradation_min_laps,60.0,vueltas,regla,Celda de agg_degradation con menos vueltas: no confiable
 degradation_min_stints,5.0,stints,regla,Celda de agg_degradation con menos stints: no confiable
 fuel_effect_s_per_lap,0.0,s/vuelta,supuesto,ADR-005: pendiente de fuente pública; 0 = sin corrección

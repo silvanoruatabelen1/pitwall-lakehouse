@@ -26,13 +26,18 @@
 -- · `race_is_wet`: la carrera tuvo INTERMEDIATE, WET o lluvia (fct_clean_laps). Con pista mojada o
 --   secándose la referencia mezcla neumáticos y ritmos: en Spa 2025 y Silverstone la pérdida
 --   medida pasaba de 45 s con 23 s de carril.
+-- · `baseline_drift`: la referencia difiere en más de `baseline_drift_max_s` del ritmo local
+--   (`local_pace_s`). Sólo marca; el motivo está en el comentario de `local_pace`. Un paso marcado
+--   tiene la pérdida sesgada en unas 2 x la brecha (Mónaco 2025, Russell, vuelta 53: 10,8 s con la
+--   referencia del stint y 16,2 s con el ritmo local).
 -- · `in_main_figure`: pérdida calculable, pista verde, carrera seca, no consecutivo, con cambio de
 --   stint y de 60 s o menos. Es la muestra de `agg_pit_loss`.
 CREATE OR REPLACE TABLE pitwall.gold.fct_pit_loss AS
 WITH p AS (
   SELECT
     max(CASE WHEN name = 'lane_duration_long_s' THEN value END) AS long_s,
-    max(CASE WHEN name = 'min_baseline_laps' THEN value END) AS min_baseline
+    max(CASE WHEN name = 'min_baseline_laps' THEN value END) AS min_baseline,
+    max(CASE WHEN name = 'baseline_drift_max_s' THEN value END) AS drift_max_s
   FROM pitwall.gold.model_params
 ),
 races AS (
@@ -121,6 +126,20 @@ baseline AS (
    AND (c.stint_number = w.stint_before OR c.stint_number = w.stint_after)
   GROUP BY w.session_key, w.driver_number, w.lap_number
 ),
+-- Ritmo local: mediana de las vueltas limpias de las tres vueltas anteriores a la de entrada y las
+-- tres posteriores a la de salida. La referencia del stint (`baseline`) es la mediana de todo el
+-- stint: si el ritmo cambia mucho dentro de él (combustible, evolución de la pista; Mónaco), la
+-- referencia queda lejos del ritmo que el piloto tenía en el momento de parar.
+local_pace AS (
+  SELECT w.session_key, w.driver_number, w.lap_number,
+         median(c.lap_duration) AS local_pace_s, count(*) AS n_local_laps
+  FROM with_stints w
+  JOIN pitwall.gold.fct_clean_laps c
+    ON c.session_key = w.session_key AND c.driver_number = w.driver_number
+   AND (c.lap_number BETWEEN w.lap_number - 3 AND w.lap_number - 1
+        OR c.lap_number BETWEEN w.lap_number + 2 AND w.lap_number + 4)
+  GROUP BY w.session_key, w.driver_number, w.lap_number
+),
 windows AS (
   SELECT
     w.session_key, w.driver_number, w.lap_number,
@@ -152,18 +171,22 @@ joined AS (
   SELECT
     w.*,
     b.baseline_lap_duration, coalesce(b.n_baseline_laps, 0) AS n_baseline_laps,
+    CASE WHEN lp.n_local_laps >= 3 THEN lp.local_pace_s END AS local_pace_s,
     coalesce(s.under_red, false) AS under_red,
     coalesce(s.under_neutralization, false) AS under_neutralization,
     coalesce(wt.race_is_wet, false) AS race_is_wet,
     coalesce(w.lane_duration > p.long_s, false) AS lane_over_60s,
     coalesce(w.stint_before IS NOT NULL AND w.stint_after IS NOT NULL
              AND w.stint_before <> w.stint_after, false) AS has_tyre_change,
-    p.min_baseline
+    p.min_baseline, p.drift_max_s
   FROM with_stints w
   CROSS JOIN p
   LEFT JOIN baseline b
     ON b.session_key = w.session_key AND b.driver_number = w.driver_number
    AND b.lap_number = w.lap_number
+  LEFT JOIN local_pace lp
+    ON lp.session_key = w.session_key AND lp.driver_number = w.driver_number
+   AND lp.lap_number = w.lap_number
   LEFT JOIN status s
     ON s.session_key = w.session_key AND s.driver_number = w.driver_number
    AND s.lap_number = w.lap_number
@@ -196,6 +219,9 @@ SELECT
   out_lap_duration,
   baseline_lap_duration,
   n_baseline_laps,
+  local_pace_s,
+  baseline_lap_duration - local_pace_s AS baseline_gap_s,
+  coalesce(abs(baseline_lap_duration - local_pace_s) > drift_max_s, false) AS baseline_drift,
   stint_before,
   stint_after,
   CASE WHEN exclusion_reason IS NULL

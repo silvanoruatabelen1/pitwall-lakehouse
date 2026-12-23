@@ -453,3 +453,22 @@ def test_dos_pilotos_no_mezclan_su_referencia(spark):
     losses = {r["driver_number"]: r["pit_loss_s"] for r in gold["fct_pit_loss"]}
     assert losses == {1: pytest.approx(28.0), 2: pytest.approx(28.0)}
     assert gold["agg_pit_loss"][0]["n_stops_main"] == 2
+
+
+def test_la_brecha_entre_referencia_y_ritmo_local_marca_la_parada_sin_excluirla(spark):
+    """Ritmo de 100 s lejos de la parada y de 90 s alrededor: la mediana del stint queda en 100."""
+    durations = DURATIONS | {n: 100.0 for n in (*range(2, 7), *range(15, 21))}
+    laps, starts, end = lap_table(durations, (11,))
+    gold = run_gold(spark, laps, end, TWO_STINTS, [pit(10, starts)])
+    [row] = gold["fct_pit_loss"]
+    assert row["baseline_lap_duration"] == pytest.approx(100.0)
+    assert row["local_pace_s"] == pytest.approx(90.0)
+    assert row["baseline_gap_s"] == pytest.approx(10.0)
+    assert row["baseline_drift"] is True and row["in_main_figure"] is True
+
+
+def test_sin_brecha_la_parada_no_queda_marcada(spark):
+    _, gold = standard(spark)
+    [row] = gold["fct_pit_loss"]
+    assert row["baseline_gap_s"] == pytest.approx(0.0)
+    assert row["baseline_drift"] is False

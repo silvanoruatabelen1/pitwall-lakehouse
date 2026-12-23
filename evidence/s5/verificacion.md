@@ -6,7 +6,7 @@ Generado por `exploration/s5_verify.py`. Todos los chequeos pasaron.
 
 | tabla | filas_1 | filas_2 | hash_igual |
 |---|---|---|---|
-| model_params | 8 | 8 | True |
+| model_params | 9 | 9 | True |
 | dim_circuit | 24 | 24 | True |
 | race_control_periods | 58 | 58 | True |
 | fct_clean_laps | 45886 | 45886 | True |
@@ -101,7 +101,7 @@ Pasos cuya entrada estimada (`pit.date - lane_duration`) cae fuera de la vuelta 
 
 ## 7. Exportado a `evidence/s5/gold/`
 
-- model_params.csv (8 filas)
+- model_params.csv (9 filas)
 - dim_circuit.csv (24 filas)
 - race_control_periods.csv (58 filas)
 - agg_pit_loss.csv (24 filas)

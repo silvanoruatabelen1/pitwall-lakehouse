@@ -3,8 +3,8 @@
   "recompute": {
     "first": {
       "model_params": {
-        "rows": 8,
-        "hash": "3607097506679711323"
+        "rows": 9,
+        "hash": "8894084679421961367"
       },
       "dim_circuit": {
         "rows": 24,
@@ -20,7 +20,7 @@
       },
       "fct_pit_loss": {
         "rows": 1646,
-        "hash": "136506809644902670477"
+        "hash": "337336731121155613757"
       },
       "agg_pit_loss": {
         "rows": 24,
@@ -37,8 +37,8 @@
     },
     "second": {
       "model_params": {
-        "rows": 8,
-        "hash": "3607097506679711323"
+        "rows": 9,
+        "hash": "8894084679421961367"
       },
       "dim_circuit": {
         "rows": 24,
@@ -54,7 +54,7 @@
       },
       "fct_pit_loss": {
         "rows": 1646,
-        "hash": "136506809644902670477"
+        "hash": "337336731121155613757"
       },
       "agg_pit_loss": {
         "rows": 24,
@@ -317,7 +317,7 @@
     ]
   },
   "exported": [
-    "model_params.csv (8 filas)",
+    "model_params.csv (9 filas)",
     "dim_circuit.csv (24 filas)",
     "race_control_periods.csv (58 filas)",
     "agg_pit_loss.csv (24 filas)",

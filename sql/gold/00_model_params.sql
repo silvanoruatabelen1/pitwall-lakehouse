@@ -25,6 +25,10 @@ SELECT * FROM VALUES
   -- 30 de 465) no alcanza. Umbral de partida sin sustento fino: está en la tabla para poder moverlo.
   ('wet_rain_laps_share', 0.1D, 'fracción', 'supuesto',
    'Umbral de partida: Catalunya 2024 y Miami 2025 (secas) tienen 2 % y 6 % de vueltas con lluvia'),
+  -- Una parada queda marcada (`baseline_drift`) si la referencia del stint difiere del ritmo de las
+  -- vueltas limpias que la rodean en más de esto. Sólo marca: no cambia la cifra principal.
+  ('baseline_drift_max_s', 2.0D, 's', 'supuesto',
+   'Umbral de partida: 9 de 1011 paradas de la muestra principal lo superan (evidence/s5/minimo_perdida.md)'),
   -- Corrección por combustible: segundos que se gana por vuelta al quemar combustible.
   -- SUPUESTO sin fuente verificada en este repositorio: ver ADR-005. Con 0 no se corrige.
   ('fuel_effect_s_per_lap', 0.0D, 's/vuelta', 'supuesto',
