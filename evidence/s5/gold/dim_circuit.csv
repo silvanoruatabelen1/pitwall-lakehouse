@@ -1,0 +1,25 @@
+circuit_key,circuit_short_name,circuit_type,country_name,location,races,seasons,first_season,last_season
+2,Silverstone,Permanent,United Kingdom,Silverstone,2,2,2024,2025
+4,Hungaroring,Permanent,Hungary,Budapest,2,2,2024,2025
+6,Imola,Permanent,Italy,Imola,2,2,2024,2025
+7,Spa-Francorchamps,Temporary - Road,Belgium,Spa-Francorchamps,2,2,2024,2025
+9,Austin,Permanent,United States,Austin,2,2,2024,2025
+10,Melbourne,Temporary - Street,Australia,Melbourne,2,2,2024,2025
+14,Interlagos,Permanent,Brazil,São Paulo,2,2,2024,2025
+15,Catalunya,Permanent,Spain,Barcelona,2,2,2024,2025
+19,Spielberg,Permanent,Austria,Spielberg,2,2,2024,2025
+22,Monte Carlo,Temporary - Street,Monaco,Monaco,2,2,2024,2025
+23,Montreal,Permanent,Canada,Montréal,2,2,2024,2025
+39,Monza,Permanent,Italy,Monza,2,2,2024,2025
+46,Suzuka,Permanent,Japan,Suzuka,2,2,2024,2025
+49,Shanghai,Permanent,China,Shanghai,2,2,2024,2025
+55,Zandvoort,Permanent,Netherlands,Zandvoort,2,2,2024,2025
+61,Singapore,Temporary - Street,Singapore,Marina Bay,2,2,2024,2025
+63,Sakhir,Permanent,Bahrain,Sakhir,2,2,2024,2025
+65,Mexico City,Permanent,Mexico,Mexico City,2,2,2024,2025
+70,Yas Marina Circuit,Permanent,United Arab Emirates,Yas Island,2,2,2024,2025
+144,Baku,Temporary - Street,Azerbaijan,Baku,2,2,2024,2025
+149,Jeddah,Temporary - Street,Saudi Arabia,Jeddah,2,2,2024,2025
+150,Lusail,Permanent,Qatar,Lusail,2,2,2024,2025
+151,Miami,Temporary - Street,United States,Miami,2,2,2024,2025
+152,Las Vegas,Temporary - Street,United States,Las Vegas,2,2,2024,2025

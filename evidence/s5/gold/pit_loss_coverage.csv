@@ -1,0 +1,49 @@
+session_key,season,circuit_key,circuit_short_name,drivers,drivers_with_laps,laps_rows,laps_missing,laps_status,pit_rows,out_laps,out_laps_without_pit,pit_status,pit_rows_exit_marked,stops_without_exit,stops_valid,stops_red,stops_neutralized,stops_lane_over_60s,stops_consecutive,stops_without_tyre_change,race_is_wet,stops_main
+9472,2024,63,Sakhir,20,20,1129,0,completa,43,43,0,completa,43,0,43,0,0,1,0,1,false,41
+9480,2024,149,Jeddah,20,20,902,0,completa,19,19,0,completa,19,0,19,0,14,1,0,0,false,5
+9488,2024,10,Melbourne,19,19,998,0,completa,36,36,0,completa,36,0,36,0,5,0,0,0,false,31
+9496,2024,46,Suzuka,20,20,908,0,completa,54,54,0,completa,54,0,35,18,0,18,0,19,false,35
+9507,2024,151,Miami,20,20,1112,0,completa,28,28,0,completa,28,0,28,0,16,0,0,0,false,12
+9515,2024,6,Imola,20,20,1239,0,completa,27,27,0,completa,27,0,27,0,0,0,2,0,false,25
+9523,2024,22,Monte Carlo,20,20,1237,0,completa,23,23,0,completa,23,0,7,16,0,16,0,16,false,7
+9531,2024,23,Montreal,20,20,1272,0,completa,42,42,0,completa,42,0,41,0,20,1,0,0,true,0
+9539,2024,15,Catalunya,20,20,1310,0,completa,42,42,0,completa,42,0,42,0,0,0,0,0,true,0
+9550,2024,19,Spielberg,20,20,1407,0,completa,45,45,0,completa,45,0,45,0,1,0,0,2,false,42
+9558,2024,2,Silverstone,20,20,962,0,completa,45,45,0,completa,45,0,45,0,0,0,0,0,true,0
+9566,2024,4,Hungaroring,20,20,1356,0,completa,40,40,0,completa,40,0,40,0,0,0,0,0,false,40
+9574,2024,7,Spa-Francorchamps,20,20,842,0,completa,34,34,0,completa,34,0,34,0,0,0,0,0,false,34
+9582,2024,55,Zandvoort,20,20,1426,0,completa,26,26,0,completa,26,0,26,0,0,0,0,0,false,26
+9590,2024,39,Monza,20,20,1009,0,completa,30,30,0,completa,30,0,30,0,0,0,0,0,false,30
+9598,2024,144,Baku,20,20,975,0,completa,22,22,0,completa,22,0,22,0,4,0,0,3,false,17
+9606,2024,61,Singapore,20,20,1179,0,completa,23,23,0,completa,23,0,23,0,0,0,0,0,false,23
+9617,2024,9,Austin,20,20,1059,0,completa,23,23,0,completa,23,0,23,0,1,0,0,0,false,22
+9625,2024,65,Mexico City,20,20,1216,0,completa,21,21,0,completa,21,0,21,0,0,0,0,0,false,21
+9636,2024,14,Interlagos,20,19,1137,0,completa,35,35,0,completa,35,0,15,18,13,17,4,2,true,0
+9644,2024,152,Las Vegas,20,20,940,0,completa,39,39,0,completa,39,0,39,0,0,0,2,0,false,37
+9655,2024,150,Lusail,20,20,944,0,completa,60,60,0,completa,60,0,52,0,45,0,46,5,false,6
+9662,2024,70,Yas Marina Circuit,20,20,1037,0,completa,28,28,0,completa,28,0,28,0,1,0,4,0,false,23
+9673,2024,49,Shanghai,20,20,1033,0,completa,40,40,0,completa,40,0,40,0,18,1,0,0,false,22
+9693,2025,10,Melbourne,20,20,928,0,completa,82,82,0,completa,82,0,82,0,73,0,51,3,true,0
+9839,2025,70,Yas Marina Circuit,20,20,1156,0,completa,27,27,0,completa,27,0,27,0,0,0,0,0,false,27
+9850,2025,150,Lusail,20,20,1070,0,completa,41,41,0,completa,41,0,41,0,18,0,2,1,false,22
+9858,2025,152,Las Vegas,20,20,888,0,completa,23,23,0,completa,23,0,22,0,6,0,2,3,false,14
+9869,2025,14,Interlagos,20,20,1252,0,completa,37,37,0,completa,37,0,37,0,4,0,0,0,false,33
+9877,2025,65,Mexico City,20,20,1266,0,completa,27,27,0,completa,27,0,26,0,0,0,0,0,false,26
+9888,2025,9,Austin,20,20,1067,0,completa,21,21,0,completa,21,0,21,0,1,0,0,0,false,20
+9896,2025,61,Singapore,20,20,1229,0,completa,23,23,0,completa,23,0,23,0,0,0,0,0,false,23
+9904,2025,144,Baku,20,20,968,0,completa,21,21,0,completa,21,0,21,0,3,0,2,2,false,18
+9912,2025,39,Monza,20,20,976,0,completa,19,19,0,completa,19,0,19,0,0,0,0,1,false,18
+9920,2025,55,Zandvoort,20,20,1365,0,completa,40,40,0,completa,40,0,39,0,29,0,0,1,false,10
+9928,2025,4,Hungaroring,20,20,1369,0,completa,29,29,0,completa,29,0,29,0,0,0,0,0,false,29
+9939,2025,7,Spa-Francorchamps,20,20,879,0,completa,26,26,0,completa,26,0,26,0,0,0,0,6,true,0
+9947,2025,2,Silverstone,20,20,827,0,completa,35,35,0,completa,35,0,34,0,4,0,0,0,true,0
+9955,2025,19,Spielberg,20,20,1128,0,completa,32,32,0,completa,32,0,32,0,1,0,0,0,false,31
+9963,2025,23,Montreal,20,20,1349,0,completa,82,82,0,completa,82,0,46,0,17,0,53,17,false,29
+9971,2025,15,Catalunya,19,19,1204,0,completa,54,54,0,completa,54,0,54,0,14,0,0,1,false,39
+9979,2025,22,Monte Carlo,20,20,1425,0,completa,40,40,0,completa,40,0,40,0,4,0,0,6,false,34
+9987,2025,6,Imola,20,20,1207,0,completa,37,37,0,completa,37,0,37,0,25,0,0,1,false,11
+9998,2025,49,Shanghai,20,20,1066,0,completa,25,25,0,completa,25,0,25,0,0,0,0,1,false,24
+10006,2025,46,Suzuka,20,20,1059,0,completa,21,21,0,completa,21,0,21,0,0,0,0,0,false,21
+10014,2025,63,Sakhir,20,20,1129,0,completa,42,42,0,completa,42,0,42,0,14,0,0,1,false,27
+10022,2025,149,Jeddah,20,20,899,0,completa,19,19,0,completa,19,0,19,0,3,0,0,3,false,16
+10033,2025,151,Miami,20,19,559,446,con_huecos,18,14,0,completa,14,4,12,0,9,0,0,14,true,0

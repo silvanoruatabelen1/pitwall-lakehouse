@@ -1,0 +1,300 @@
+{
+  "ok": true,
+  "recompute": {
+    "first": {
+      "model_params": {
+        "rows": 7,
+        "hash": "2741491879756142575"
+      },
+      "dim_circuit": {
+        "rows": 24,
+        "hash": "-24637791010887395766"
+      },
+      "race_control_periods": {
+        "rows": 58,
+        "hash": "55595155667914643596"
+      },
+      "fct_clean_laps": {
+        "rows": 45886,
+        "hash": "-1722319409598498615124"
+      },
+      "fct_pit_loss": {
+        "rows": 1646,
+        "hash": "-446422953933525981955"
+      },
+      "agg_pit_loss": {
+        "rows": 24,
+        "hash": "-8940294404404825023"
+      },
+      "pit_loss_coverage": {
+        "rows": 48,
+        "hash": "-8540550064291596213"
+      },
+      "agg_degradation": {
+        "rows": 112,
+        "hash": "8488211460640963922"
+      }
+    },
+    "second": {
+      "model_params": {
+        "rows": 7,
+        "hash": "2741491879756142575"
+      },
+      "dim_circuit": {
+        "rows": 24,
+        "hash": "-24637791010887395766"
+      },
+      "race_control_periods": {
+        "rows": 58,
+        "hash": "55595155667914643596"
+      },
+      "fct_clean_laps": {
+        "rows": 45886,
+        "hash": "-1722319409598498615124"
+      },
+      "fct_pit_loss": {
+        "rows": 1646,
+        "hash": "-446422953933525981955"
+      },
+      "agg_pit_loss": {
+        "rows": 24,
+        "hash": "-8940294404404825023"
+      },
+      "pit_loss_coverage": {
+        "rows": 48,
+        "hash": "-8540550064291596213"
+      },
+      "agg_degradation": {
+        "rows": 112,
+        "hash": "8488211460640963922"
+      }
+    }
+  },
+  "keys": {
+    "model_params": {
+      "keys": [
+        "name"
+      ],
+      "repeated": 0,
+      "null": 0
+    },
+    "dim_circuit": {
+      "keys": [
+        "circuit_key"
+      ],
+      "repeated": 0,
+      "null": 0
+    },
+    "race_control_periods": {
+      "keys": [
+        "session_key",
+        "period_type",
+        "start_ts"
+      ],
+      "repeated": 0,
+      "null": 0
+    },
+    "fct_clean_laps": {
+      "keys": [
+        "session_key",
+        "driver_number",
+        "lap_number"
+      ],
+      "repeated": 0,
+      "null": 0
+    },
+    "fct_pit_loss": {
+      "keys": [
+        "session_key",
+        "driver_number",
+        "lap_number"
+      ],
+      "repeated": 0,
+      "null": 0
+    },
+    "agg_pit_loss": {
+      "keys": [
+        "circuit_key"
+      ],
+      "repeated": 0,
+      "null": 0
+    },
+    "pit_loss_coverage": {
+      "keys": [
+        "session_key"
+      ],
+      "repeated": 0,
+      "null": 0
+    },
+    "agg_degradation": {
+      "keys": [
+        "compound",
+        "circuit_key",
+        "season"
+      ],
+      "repeated": 0,
+      "null": 0
+    }
+  },
+  "coherence": [
+    {
+      "check": "fct_pit_loss tiene una fila por fila de pit_stops de carrera",
+      "gold": 1646,
+      "referencia": 1646,
+      "ok": true
+    },
+    {
+      "check": "pit_loss_coverage tiene una fila por carrera",
+      "gold": 48,
+      "referencia": 48,
+      "ok": true
+    },
+    {
+      "check": "dim_circuit suma las carreras",
+      "gold": 48,
+      "referencia": 48,
+      "ok": true
+    },
+    {
+      "check": "agg_pit_loss suma las paradas",
+      "gold": 1646,
+      "referencia": 1646,
+      "ok": true
+    },
+    {
+      "check": "agg_pit_loss suma las paradas de la cifra principal",
+      "gold": 971,
+      "referencia": 971,
+      "ok": true
+    },
+    {
+      "check": "pit_loss_coverage suma las filas de pit",
+      "gold": 1646,
+      "referencia": 1646,
+      "ok": true
+    },
+    {
+      "check": "pit_loss_s tiene valor exactamente cuando no hay motivo de exclusión",
+      "gold": 1536,
+      "referencia": 1536,
+      "ok": true
+    },
+    {
+      "check": "toda parada de la cifra principal tiene pérdida",
+      "gold": 0,
+      "referencia": 0,
+      "ok": true
+    },
+    {
+      "check": "agg_degradation suma las vueltas lisas de carreras secas",
+      "gold": 39701,
+      "referencia": 39701,
+      "ok": true
+    },
+    {
+      "check": "toda vuelta limpia existe en Silver con la misma duración",
+      "gold": 45886,
+      "referencia": 45886,
+      "ok": true
+    },
+    {
+      "check": "períodos SAFETY_CAR = mensajes SAFETY CAR DEPLOYED de carrera",
+      "gold": 30,
+      "referencia": 30,
+      "ok": true
+    },
+    {
+      "check": "períodos VIRTUAL_SAFETY_CAR = mensajes VIRTUAL SAFETY CAR DEPLOYED de carrera",
+      "gold": 22,
+      "referencia": 22,
+      "ok": true
+    }
+  ],
+  "breakdowns": {
+    "laps": {
+      "vueltas_en_silver": 52894,
+      "vueltas_limpias": 45886,
+      "excluidas": 7008,
+      "conteos_independientes": {
+        "vuelta_1": "956",
+        "sin_date_start": "0",
+        "duracion_fuera": "120",
+        "salida_de_boxes": "1605"
+      },
+      "otras": "el resto de las excluidas es neutralización, relanzamiento, entrada a boxes o vuelta sin un stint que la cubra"
+    },
+    "stops_by_reason": [
+      {
+        "motivo": "valida",
+        "paradas": "1536"
+      },
+      {
+        "motivo": "bandera_roja",
+        "paradas": "52"
+      },
+      {
+        "motivo": "referencia_insuficiente",
+        "paradas": "50"
+      },
+      {
+        "motivo": "sin_vuelta_de_salida",
+        "paradas": "4"
+      },
+      {
+        "motivo": "sin_duracion_de_entrada",
+        "paradas": "2"
+      },
+      {
+        "motivo": "sin_duracion_de_salida",
+        "paradas": "2"
+      }
+    ],
+    "stops_main_figure": {
+      "n_total": "1646",
+      "n_validas": "1536",
+      "neutralizadas": "363",
+      "carrera_mojada": "178",
+      "consecutivas": "124",
+      "sin_cambio_de_stint": "46",
+      "carril_mayor_60s": "4",
+      "cifra_principal": "971",
+      "mediana_s": "22.6",
+      "min_s": "10.84",
+      "max_s": "108.79"
+    },
+    "slopes": [
+      {
+        "compound": "HARD",
+        "agrupada": "-0.1118",
+        "dentro_del_stint_mediana_celdas": "-0.0121",
+        "dentro_del_stint_mediana_confiables": "-0.0121",
+        "celdas": "40",
+        "celdas_confiables": "36"
+      },
+      {
+        "compound": "MEDIUM",
+        "agrupada": "-0.1522",
+        "dentro_del_stint_mediana_celdas": "0.0024",
+        "dentro_del_stint_mediana_confiables": "0.0024",
+        "celdas": "39",
+        "celdas_confiables": "39"
+      },
+      {
+        "compound": "SOFT",
+        "agrupada": "-0.0656",
+        "dentro_del_stint_mediana_celdas": "0.0149",
+        "dentro_del_stint_mediana_confiables": "0.0229",
+        "celdas": "33",
+        "celdas_confiables": "10"
+      }
+    ]
+  },
+  "exported": [
+    "model_params.csv (7 filas)",
+    "dim_circuit.csv (24 filas)",
+    "race_control_periods.csv (58 filas)",
+    "agg_pit_loss.csv (24 filas)",
+    "pit_loss_coverage.csv (48 filas)",
+    "agg_degradation.csv (112 filas)"
+  ]
+}
