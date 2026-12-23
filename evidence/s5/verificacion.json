@@ -3,8 +3,8 @@
   "recompute": {
     "first": {
       "model_params": {
-        "rows": 7,
-        "hash": "2741491879756142575"
+        "rows": 8,
+        "hash": "3607097506679711323"
       },
       "dim_circuit": {
         "rows": 24,
@@ -16,29 +16,29 @@
       },
       "fct_clean_laps": {
         "rows": 45886,
-        "hash": "-1722319409598498615124"
+        "hash": "-1819784871709916055271"
       },
       "fct_pit_loss": {
         "rows": 1646,
-        "hash": "-446422953933525981955"
+        "hash": "136506809644902670477"
       },
       "agg_pit_loss": {
         "rows": 24,
-        "hash": "-8940294404404825023"
+        "hash": "-5667803408238076251"
       },
       "pit_loss_coverage": {
         "rows": 48,
-        "hash": "-8540550064291596213"
+        "hash": "6488632181794656955"
       },
       "agg_degradation": {
-        "rows": 112,
-        "hash": "8488211460640963922"
+        "rows": 117,
+        "hash": "-32147447087866066004"
       }
     },
     "second": {
       "model_params": {
-        "rows": 7,
-        "hash": "2741491879756142575"
+        "rows": 8,
+        "hash": "3607097506679711323"
       },
       "dim_circuit": {
         "rows": 24,
@@ -50,23 +50,23 @@
       },
       "fct_clean_laps": {
         "rows": 45886,
-        "hash": "-1722319409598498615124"
+        "hash": "-1819784871709916055271"
       },
       "fct_pit_loss": {
         "rows": 1646,
-        "hash": "-446422953933525981955"
+        "hash": "136506809644902670477"
       },
       "agg_pit_loss": {
         "rows": 24,
-        "hash": "-8940294404404825023"
+        "hash": "-5667803408238076251"
       },
       "pit_loss_coverage": {
         "rows": 48,
-        "hash": "-8540550064291596213"
+        "hash": "6488632181794656955"
       },
       "agg_degradation": {
-        "rows": 112,
-        "hash": "8488211460640963922"
+        "rows": 117,
+        "hash": "-32147447087866066004"
       }
     }
   },
@@ -139,72 +139,84 @@
   "coherence": [
     {
       "check": "fct_pit_loss tiene una fila por fila de pit_stops de carrera",
+      "tipo": "independiente",
       "gold": 1646,
       "referencia": 1646,
       "ok": true
     },
     {
       "check": "pit_loss_coverage tiene una fila por carrera",
+      "tipo": "independiente",
       "gold": 48,
       "referencia": 48,
       "ok": true
     },
     {
       "check": "dim_circuit suma las carreras",
+      "tipo": "independiente",
       "gold": 48,
       "referencia": 48,
       "ok": true
     },
     {
       "check": "agg_pit_loss suma las paradas",
+      "tipo": "construccion",
       "gold": 1646,
       "referencia": 1646,
       "ok": true
     },
     {
       "check": "agg_pit_loss suma las paradas de la cifra principal",
-      "gold": 971,
-      "referencia": 971,
+      "tipo": "construccion",
+      "gold": 1014,
+      "referencia": 1014,
       "ok": true
     },
     {
       "check": "pit_loss_coverage suma las filas de pit",
+      "tipo": "construccion",
       "gold": 1646,
       "referencia": 1646,
       "ok": true
     },
     {
       "check": "pit_loss_s tiene valor exactamente cuando no hay motivo de exclusión",
+      "tipo": "construccion",
       "gold": 1536,
       "referencia": 1536,
       "ok": true
     },
     {
       "check": "toda parada de la cifra principal tiene pérdida",
+      "tipo": "construccion",
       "gold": 0,
       "referencia": 0,
       "ok": true
     },
     {
       "check": "agg_degradation suma las vueltas lisas de carreras secas",
-      "gold": 39701,
-      "referencia": 39701,
+      "tipo": "construccion",
+      "gold": 41372,
+      "referencia": 41372,
       "ok": true
     },
     {
       "check": "toda vuelta limpia existe en Silver con la misma duración",
+      "tipo": "construccion",
       "gold": 45886,
       "referencia": 45886,
       "ok": true
     },
     {
       "check": "períodos SAFETY_CAR = mensajes SAFETY CAR DEPLOYED de carrera",
+      "tipo": "independiente",
       "gold": 30,
       "referencia": 30,
       "ok": true
     },
     {
       "check": "períodos VIRTUAL_SAFETY_CAR = mensajes VIRTUAL SAFETY CAR DEPLOYED de carrera",
+      "tipo": "independiente",
       "gold": 22,
       "referencia": 22,
       "ok": true
@@ -253,48 +265,63 @@
       "n_total": "1646",
       "n_validas": "1536",
       "neutralizadas": "363",
-      "carrera_mojada": "178",
+      "carrera_mojada": "133",
       "consecutivas": "124",
       "sin_cambio_de_stint": "46",
       "carril_mayor_60s": "4",
-      "cifra_principal": "971",
-      "mediana_s": "22.6",
+      "cifra_principal": "1014",
+      "mediana_s": "22.61",
       "min_s": "10.84",
       "max_s": "108.79"
+    },
+    "baseline_sensitivity": {
+      "paradas": "1007",
+      "mediana_actual_s": "22.6",
+      "mediana_alternativa_s": "22.67",
+      "dif_mediana_por_parada_s": "0.52",
+      "dif_p95_por_parada_s": "1.78"
+    },
+    "entry_outside_lap": {
+      "pasos": "1646",
+      "entrada_fuera_de_L": "45",
+      "entrada_fuera_de_L_en_cifra_principal": "4"
     },
     "slopes": [
       {
         "compound": "HARD",
-        "agrupada": "-0.1118",
-        "dentro_del_stint_mediana_celdas": "-0.0121",
-        "dentro_del_stint_mediana_confiables": "-0.0121",
-        "celdas": "40",
-        "celdas_confiables": "36"
+        "agrupada_sin_centrar": "-0.1074",
+        "dentro_del_stint_todas_las_vueltas": "-0.0193",
+        "dentro_del_stint_mediana_celdas": "-0.011",
+        "dentro_del_stint_mediana_confiables": "-0.011",
+        "celdas": "42",
+        "celdas_confiables": "38"
       },
       {
         "compound": "MEDIUM",
-        "agrupada": "-0.1522",
-        "dentro_del_stint_mediana_celdas": "0.0024",
-        "dentro_del_stint_mediana_confiables": "0.0024",
-        "celdas": "39",
-        "celdas_confiables": "39"
+        "agrupada_sin_centrar": "-0.1437",
+        "dentro_del_stint_todas_las_vueltas": "-0.0179",
+        "dentro_del_stint_mediana_celdas": "0.004",
+        "dentro_del_stint_mediana_confiables": "0.004",
+        "celdas": "41",
+        "celdas_confiables": "41"
       },
       {
         "compound": "SOFT",
-        "agrupada": "-0.0656",
-        "dentro_del_stint_mediana_celdas": "0.0149",
-        "dentro_del_stint_mediana_confiables": "0.0229",
-        "celdas": "33",
-        "celdas_confiables": "10"
+        "agrupada_sin_centrar": "-0.0497",
+        "dentro_del_stint_todas_las_vueltas": "0.0217",
+        "dentro_del_stint_mediana_celdas": "0.0151",
+        "dentro_del_stint_mediana_confiables": "0.0234",
+        "celdas": "34",
+        "celdas_confiables": "11"
       }
     ]
   },
   "exported": [
-    "model_params.csv (7 filas)",
+    "model_params.csv (8 filas)",
     "dim_circuit.csv (24 filas)",
     "race_control_periods.csv (58 filas)",
     "agg_pit_loss.csv (24 filas)",
     "pit_loss_coverage.csv (48 filas)",
-    "agg_degradation.csv (112 filas)"
+    "agg_degradation.csv (117 filas)"
   ]
 }

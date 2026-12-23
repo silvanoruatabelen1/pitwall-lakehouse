@@ -6,3 +6,4 @@ lane_duration_long_s,60.0,s,regla,Contrato de datos H9: paso por el carril de m�
 lap_duration_max_s,200.0,s,regla,SPEC-003 DQ-03: una vuelta de más de 200 s no es una vuelta de carrera
 lap_duration_min_s,60.0,s,regla,SPEC-003 DQ-03: una vuelta de menos de 60 s no es plausible
 min_baseline_laps,3.0,vueltas,regla,Con menos vueltas limpias en los stints adyacentes la mediana no es una referencia
+wet_rain_laps_share,0.1,fracción,supuesto,Umbral de partida: Catalunya 2024 y Miami 2025 (secas) tienen 2 % y 6 % de vueltas con lluvia

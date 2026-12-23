@@ -41,6 +41,18 @@ RACES = (
 )
 
 
+# Chequeos cuyos dos lados salen de la misma lógica: protegen de una regresión, no prueban nada más.
+BY_CONSTRUCTION = {
+    "pit_loss_s tiene valor exactamente cuando no hay motivo de exclusión",
+    "toda parada de la cifra principal tiene pérdida",
+    "toda vuelta limpia existe en Silver con la misma duración",
+    "pit_loss_coverage suma las filas de pit",
+    "agg_pit_loss suma las paradas",
+    "agg_pit_loss suma las paradas de la cifra principal",
+    "agg_degradation suma las vueltas lisas de carreras secas",
+}
+
+
 def scalar(w, warehouse, sql: str) -> int:
     return int(query(w, warehouse, sql)[0]["n"])
 
@@ -84,7 +96,9 @@ def key_report(w, warehouse) -> dict[str, dict]:
 
 
 def coherence_checks(w, warehouse) -> list[dict]:
-    """Cada chequeo compara dos conteos obtenidos por caminos distintos."""
+    """Cada chequeo compara dos conteos. `tipo`: `construccion` si ambos lados salen de la misma
+    lógica (verdadero por construcción, protege de una regresión pero no prueba corrección) o
+    `independiente` si el lado de referencia sale de Silver por otro camino."""
     pairs = {
         "fct_pit_loss tiene una fila por fila de pit_stops de carrera": (
             "SELECT count(*) AS n FROM pitwall.gold.fct_pit_loss",
@@ -149,7 +163,10 @@ def coherence_checks(w, warehouse) -> list[dict]:
     checks = []
     for name, (got_sql, want_sql) in pairs.items():
         got, want = scalar(w, warehouse, got_sql), scalar(w, warehouse, want_sql)
-        checks.append({"check": name, "gold": got, "referencia": want, "ok": got == want})
+        kind = "construccion" if name in BY_CONSTRUCTION else "independiente"
+        checks.append(
+            {"check": name, "tipo": kind, "gold": got, "referencia": want, "ok": got == want}
+        )
     return checks
 
 
@@ -193,24 +210,67 @@ FROM pitwall.gold.fct_pit_loss GROUP BY 1 ORDER BY 2 DESC""",
   round(max(CASE WHEN in_main_figure THEN pit_loss_s END), 2) AS max_s
 FROM pitwall.gold.fct_pit_loss""",
     )[0]
+    sensitivity = query(
+        w,
+        warehouse,
+        """WITH b AS (
+  SELECT f.pit_loss_s, f.in_lap_duration + f.out_lap_duration AS laps_s,
+    (SELECT median(c.lap_duration) FROM pitwall.gold.fct_clean_laps c
+      WHERE c.session_key = f.session_key AND c.driver_number = f.driver_number
+        AND c.stint_number = f.stint_before) AS median_before,
+    (SELECT median(c.lap_duration) FROM pitwall.gold.fct_clean_laps c
+      WHERE c.session_key = f.session_key AND c.driver_number = f.driver_number
+        AND c.stint_number = f.stint_after) AS median_after
+  FROM pitwall.gold.fct_pit_loss f WHERE f.in_main_figure
+), d AS (
+  SELECT pit_loss_s, laps_s - median_before - median_after AS alt
+  FROM b WHERE median_before IS NOT NULL AND median_after IS NOT NULL
+)
+SELECT count(*) AS paradas, round(median(pit_loss_s), 2) AS mediana_actual_s,
+       round(median(alt), 2) AS mediana_alternativa_s,
+       round(median(abs(pit_loss_s - alt)), 2) AS dif_mediana_por_parada_s,
+       round(percentile(abs(pit_loss_s - alt), 0.95), 2) AS dif_p95_por_parada_s
+FROM d""",
+    )[0]
+    entry = query(
+        w,
+        warehouse,
+        """SELECT count(*) AS pasos, count_if(NOT entry_in_lap) AS entrada_fuera_de_L,
+       count_if(NOT entry_in_lap AND in_main_figure) AS entrada_fuera_de_L_en_cifra_principal
+FROM pitwall.gold.fct_pit_loss""",
+    )[0]
     slopes = query(
         w,
         warehouse,
-        """WITH pooled AS (
-  SELECT compound, regr_slope(lap_duration, tyre_age) AS pendiente_agrupada
+        """WITH dry AS (
+  SELECT compound, lap_duration, tyre_age,
+         concat_ws('-', session_key, driver_number, stint_number) AS stint_id
   FROM pitwall.gold.fct_clean_laps
-  WHERE compound IN ('SOFT', 'MEDIUM', 'HARD') AND NOT race_is_wet GROUP BY compound
+  WHERE compound IN ('SOFT', 'MEDIUM', 'HARD') AND NOT race_is_wet
+), pooled AS (
+  SELECT compound, regr_slope(lap_duration, tyre_age) AS pendiente_agrupada
+  FROM dry GROUP BY compound
+), centered AS (
+  SELECT compound,
+         tyre_age - avg(tyre_age) OVER (PARTITION BY stint_id) AS age_c,
+         lap_duration - avg(lap_duration) OVER (PARTITION BY stint_id) AS duration_c
+  FROM dry
+), within_all AS (
+  SELECT compound, regr_slope(duration_c, age_c) AS dentro_del_stint_todas
+  FROM centered GROUP BY compound
 ), cells AS (
   SELECT compound, count(*) AS celdas, count_if(is_reliable) AS celdas_confiables,
          median(slope_s_per_lap) AS mediana_dentro_del_stint,
          median(CASE WHEN is_reliable THEN slope_s_per_lap END) AS mediana_confiables
   FROM pitwall.gold.agg_degradation GROUP BY compound
 )
-SELECT p.compound, round(p.pendiente_agrupada, 4) AS agrupada,
+SELECT p.compound, round(p.pendiente_agrupada, 4) AS agrupada_sin_centrar,
+       round(a.dentro_del_stint_todas, 4) AS dentro_del_stint_todas_las_vueltas,
        round(c.mediana_dentro_del_stint, 4) AS dentro_del_stint_mediana_celdas,
        round(c.mediana_confiables, 4) AS dentro_del_stint_mediana_confiables,
        c.celdas, c.celdas_confiables
-FROM pooled p JOIN cells c USING (compound) ORDER BY p.compound""",
+FROM pooled p JOIN within_all a USING (compound) JOIN cells c USING (compound)
+ORDER BY p.compound""",
     )
     return {
         "laps": {
@@ -225,6 +285,8 @@ FROM pooled p JOIN cells c USING (compound) ORDER BY p.compound""",
         },
         "stops_by_reason": stops,
         "stops_main_figure": main,
+        "baseline_sensitivity": sensitivity,
+        "entry_outside_lap": entry,
         "slopes": slopes,
     }
 
@@ -235,6 +297,9 @@ def export_tables(w, warehouse) -> list[str]:
     written = []
     for name in EXPORTED:
         rows = query(w, warehouse, f"SELECT * FROM pitwall.gold.{name} ORDER BY 1, 2")
+        if not rows:
+            written.append(f"{name}.csv (vacía, no se escribió)")
+            continue
         path = folder / f"{name}.csv"
         with path.open("w", newline="", encoding="utf-8") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(rows[0]), lineterminator="\n")
@@ -289,6 +354,11 @@ def render(report: dict) -> str:
         table(report["breakdowns"]["stops_by_reason"]),
         "\nMuestra principal y por qué paradas válidas quedaron fuera de ella:\n",
         table([report["breakdowns"]["stops_main_figure"]]),
+        "\nSensibilidad de la línea base: restar la mediana de cada stint por separado "
+        "(entrada + salida - antes - después) en vez de dos veces la mediana de los dos juntos:\n",
+        table([report["breakdowns"]["baseline_sensitivity"]]),
+        "\nPasos cuya entrada estimada (`pit.date - lane_duration`) cae fuera de la vuelta L:\n",
+        table([report["breakdowns"]["entry_outside_lap"]]),
         "\n## 6. Pendiente agrupada contra pendiente dentro del stint (ADR-005)\n",
         table(report["breakdowns"]["slopes"]),
         "\n## 7. Exportado a `evidence/s5/gold/`\n",
