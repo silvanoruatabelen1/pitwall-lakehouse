@@ -8,9 +8,10 @@
 --   · no se solapa en el tiempo con un período de auto de seguridad, virtual, relanzamiento
 --     detrás del auto de seguridad ni bandera roja (`race_control_periods`, por fecha);
 --   · no es la vuelta de relanzamiento: la primera vuelta de cada piloto que empieza después de
---     que terminó un auto de seguridad, un relanzamiento o una roja. Medido en una consulta
---     exploratoria de S5 que no quedó archivada: esa vuelta sale ~1,6 % más lenta que la mediana del
---     stint (p50 1,016; p25-p75 1,006-1,028) y de la segunda en adelante vuelve a 1,000. Tras un
+--     que terminó un auto de seguridad, un relanzamiento o una roja. Medido en carreras secas
+--     (`evidence/s5/consultas/relanzamiento.sql`): esa vuelta sale ~1,9 % más lenta que la mediana
+--     del stint (p50 1,019; p25-p75 1,008-1,040), la segunda ~0,6 % (1,006) y la tercera ~0,2 %
+--     (1,002). Sólo se descarta la primera; la segunda queda adentro con ese sesgo chico. Tras un
 --     virtual no hay efecto (p50 1,000), así que no se descarta;
 --   · la cubre exactamente un stint con compuesto conocido (así se calcula la edad).
 -- La vuelta de entrada, además de ser excluida, hace que la anterior a una salida sin fila de `pit`
