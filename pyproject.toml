@@ -7,7 +7,8 @@ dependencies = ["requests>=2.31", "databricks-sdk>=0.40"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0", "ruff>=0.5"]
-spark = ["pyspark>=3.5", "chispa>=0.10"]
+# Spark 4.3.0 y JDK 21: el runtime de Lakeflow (canal CURRENT, Databricks Runtime 19).
+spark = ["pyspark==4.3.0"]
 
 [tool.ruff]
 line-length = 100
@@ -22,4 +23,5 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["spark: necesita PySpark y Java (job aparte del CI)"]
 pythonpath = ["."]

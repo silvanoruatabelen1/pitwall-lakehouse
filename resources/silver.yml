@@ -1,0 +1,20 @@
+resources:
+  pipelines:
+    silver:
+      name: pitwall_silver
+      catalog: pitwall
+      schema: silver # `pitwall.silver` es donde se publican las tablas Silver y sus cuarentenas
+      serverless: true
+      continuous: false # una actualización por corrida del job (SPEC-002)
+      channel: CURRENT # Databricks Runtime 19 = Spark 4.3.0; los tests locales usan esa versión
+      libraries:
+        - file:
+            path: ../pipelines/silver.py
+      configuration:
+        pitwall.src_path: ${workspace.file_path}/src
+        pitwall.bronze_schema: pitwall.bronze
+        pitwall.silver_schema: pitwall.silver
+        # La documentación no dice cómo se combinan los reintentos del job con los de la
+        # actualización (por defecto, 5 si la falla es reintentable). Con 0 el único reintento
+        # es el del job (SPEC-002 §5) y el máximo de actualizaciones por corrida es 2.
+        pipelines.numUpdateRetryAttempts: "0"

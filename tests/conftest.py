@@ -1,7 +1,15 @@
-"""Dobles de prueba del extractor: sin red ni Databricks (CLAUDE.md, tests con mocks)."""
+"""Dobles de prueba del extractor: sin red ni Databricks (CLAUDE.md, tests con mocks).
+
+También la fixture `spark` de los tests marcados `spark` (Silver): un Spark local con datos
+sintéticos, tampoco toca Databricks.
+"""
 
 import json
+import os
+import shutil
+import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -112,3 +120,42 @@ def session_record(key, name="Race", year=2024, end=None, cancelled=False):
         "date_end": end.isoformat(),
         "is_cancelled": cancelled,
     }
+
+
+def _java_available() -> bool:
+    if shutil.which("java"):
+        return True
+    home = os.environ.get("JAVA_HOME")
+    return bool(home) and any((Path(home) / "bin" / n).exists() for n in ("java", "java.exe"))
+
+
+@pytest.fixture(scope="session")
+def spark():
+    """Spark local para probar las transformaciones de Silver.
+
+    Sin Java o sin PySpark el test se omite; en CI `REQUIRE_SPARK=1` lo convierte en falla para
+    que una omisión no deje pasar un job verde sin haber probado nada.
+    """
+    required = os.environ.get("REQUIRE_SPARK") == "1"
+    try:
+        from pyspark.sql import SparkSession
+    except ImportError:
+        if required:
+            pytest.fail("REQUIRE_SPARK=1 y PySpark no está instalado")
+        pytest.skip("PySpark no está instalado (extra `spark`)")
+    if not _java_available():
+        if required:
+            pytest.fail("REQUIRE_SPARK=1 y no hay Java (JAVA_HOME o java en el PATH)")
+        pytest.skip("No hay Java: PySpark 4 necesita JDK 17 o 21")
+    # Los workers de Python se lanzan con el intérprete del entorno y no con un alias del sistema.
+    os.environ.setdefault("PYSPARK_PYTHON", sys.executable)
+    session = (
+        SparkSession.builder.master("local[2]")
+        .appName("pitwall-tests")
+        .config("spark.ui.enabled", "false")
+        .config("spark.sql.shuffle.partitions", "2")
+        .config("spark.sql.session.timeZone", "UTC")
+        .getOrCreate()
+    )
+    yield session
+    session.stop()

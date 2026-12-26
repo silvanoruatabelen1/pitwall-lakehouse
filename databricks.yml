@@ -1,4 +1,4 @@
-# Databricks Asset Bundle del proyecto. S3 define sólo Bronze; S6 lo extiende.
+# Databricks Asset Bundle del proyecto. S3: Bronze; S4: pipeline Silver; S6 agrega Gold.
 # El host no va acá: localmente sale del perfil de la CLI (-p) y en CI de DATABRICKS_HOST.
 bundle:
   name: pitwall-lakehouse
