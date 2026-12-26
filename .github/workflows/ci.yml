@@ -61,7 +61,7 @@ jobs:
         run: |
           java -version
           python -c "import pyspark; print('pyspark', pyspark.__version__)"
-      - name: Tests de Silver
+      - name: Tests de Silver y Gold
         # REQUIRE_SPARK=1: sin Java o sin PySpark los tests fallan en lugar de omitirse.
         env:
           REQUIRE_SPARK: "1"
