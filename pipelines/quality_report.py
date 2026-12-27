@@ -4,8 +4,8 @@
 # MAGIC Una fila por control en `pitwall.quality.run_report`: Bronze contra el manifiesto, Bronze =
 # MAGIC Silver + cuarentena + descartes, claves de Silver y Gold, expectativas, re-extracciones
 # MAGIC vacías y filas de Gold. La lógica y la severidad de cada control están en
-# MAGIC `src/pitwall/quality.py`. Se escribe el reporte **antes** de fallar: si hay un error la tarea
-# MAGIC falla (y el job avisa por correo) pero el detalle queda guardado.
+# MAGIC `src/pitwall/quality.py`. El reporte se escribe **antes** de fallar: si hay un error la
+# MAGIC tarea falla (y el job avisa por correo) pero el detalle queda guardado.
 
 # COMMAND ----------
 
@@ -65,5 +65,7 @@ if errors:
 # COMMAND ----------
 
 dbutils.notebook.exit(
-    json.dumps({"controls": len(controls), "warnings": len(quality.warnings(controls)), "errors": 0})
+    json.dumps(
+        {"controls": len(controls), "warnings": len(quality.warnings(controls)), "errors": 0}
+    )
 )

@@ -6,7 +6,11 @@ Variables de entorno: ``PITWALL_CONTACT`` (URL del repositorio, va en el User-Ag
 credenciales de Databricks, que resuelve el SDK (``DATABRICKS_HOST`` y ``DATABRICKS_TOKEN`` en
 Actions; el perfil de la CLI en local).
 
-Códigos de salida: 0 todo bien, 1 hubo pares ``FAILED``, 2 uso o configuración incorrectos.
+Códigos de salida: 0 todo bien, 1 hubo pares ``FAILED`` transitorios (429, 5xx, timeout), 2 uso o
+configuración incorrectos. Un par ``FAILED`` por plazo de reintento agotado (``EXHAUSTED_REASON``)
+no cuenta: se informa en el resumen y con una advertencia de Actions, y la corrida termina en 0
+(SPEC-002 §8). Si existe ``GITHUB_OUTPUT`` se escriben ahí ``session_files``, ``failed`` y
+``failed_deadline`` para que el workflow decida si dispara el job.
 """
 
 from __future__ import annotations
@@ -37,6 +41,7 @@ from ingestion.plan import (
     MANIFEST_PATH,
     Pair,
     Race,
+    current_seasons,
     discover_races,
     is_pending,
     outcome_for_empty,
@@ -47,6 +52,8 @@ from ingestion.store import DatabricksVolume, Store, StoreError
 
 ENDPOINT_CHOICES = (*SESSION_ENDPOINTS, "meetings")  # `sessions` se descubre siempre
 REASON_MAX_CHARS = 200
+# Clave del resumen para un FAILED por plazo agotado: no es una falla de la corrida.
+DEADLINE_KEY = "FAILED_PLAZO_AGOTADO"
 
 
 class UsageError(Exception):
@@ -161,7 +168,15 @@ class Run:
         self.entries.append(entry)
         self.written.append(entry)
         self.history.setdefault(entry.key, []).append(entry)
-        self.counts[entry.status] += 1
+        deadline = entry.status == Outcome.FAILED and entry.reason == EXHAUSTED_REASON
+        self.counts[DEADLINE_KEY if deadline else entry.status] += 1
+        if deadline:
+            # Anotación de Actions: queda visible en el resumen de la corrida sin hacerla fallar.
+            print(
+                f"::warning title=Plazo de reintento agotado::{entry.endpoint} "
+                f"temporada {entry.season} sesión {entry.session_key}: {EXHAUSTED_REASON}",
+                flush=True,
+            )
         emit(
             {
                 "event": "pair",
@@ -297,6 +312,22 @@ class Run:
         self._summary()
         return 1 if self.counts[Outcome.FAILED] else 0
 
+    def outputs(self) -> dict[str, int]:
+        """Lo que el workflow necesita para decidir si dispara el job. Los catálogos (`meetings`,
+        `sessions`) no cuentan: sin una sesión nueva no hay nada para el job (SPEC-002 §3)."""
+        session_files = sum(
+            1
+            for entry in self.written
+            if entry.status == Outcome.SUCCEEDED
+            and entry.path is not None
+            and entry.session_key is not None
+        )
+        return {
+            "session_files": session_files,
+            "failed": self.counts[Outcome.FAILED],
+            "failed_deadline": self.counts[DEADLINE_KEY],
+        }
+
     def _summary(self) -> None:
         emit(
             {
@@ -310,6 +341,14 @@ class Run:
         )
 
 
+def write_outputs(path: str | None, outputs: dict[str, int]) -> None:
+    """Agrega ``clave=valor`` al archivo de salidas del paso de Actions, si hay uno."""
+    if not path:
+        return
+    with open(path, "a", encoding="utf-8", newline="\n") as handle:
+        handle.writelines(f"{key}={value}\n" for key, value in outputs.items())
+
+
 def make_run_id(env: dict[str, str], now: datetime) -> str:
     """Identificador de corrida: el de GitHub Actions o, en local, la hora UTC."""
     if env.get("GITHUB_RUN_ID"):
@@ -317,9 +356,17 @@ def make_run_id(env: dict[str, str], now: datetime) -> str:
     return f"local-{now:%Y%m%dT%H%M%SZ}"
 
 
-def parse_args(argv: Sequence[str] | None = None) -> Options:
+def parse_args(
+    argv: Sequence[str] | None = None, now: Callable[[], datetime] = lambda: datetime.now(UTC)
+) -> Options:
     parser = argparse.ArgumentParser(prog="python -m ingestion.run", description=__doc__)
-    parser.add_argument("--seasons", type=int, nargs="+", required=True, metavar="AÑO")
+    seasons = parser.add_mutually_exclusive_group(required=True)
+    seasons.add_argument("--seasons", type=int, nargs="+", metavar="AÑO")
+    seasons.add_argument(
+        "--current-seasons",
+        action="store_true",
+        help="el año en curso y, en enero, también el anterior (corridas programadas)",
+    )
     parser.add_argument("--session-keys", type=int, nargs="+", default=(), metavar="N")
     parser.add_argument(
         "--endpoints", nargs="+", choices=ENDPOINT_CHOICES, default=ENDPOINT_CHOICES
@@ -330,7 +377,7 @@ def parse_args(argv: Sequence[str] | None = None) -> Options:
     parser.add_argument("--force", action="store_true", help="vuelve a extraer aunque esté hecho")
     args = parser.parse_args(argv)
     return Options(
-        seasons=tuple(args.seasons),
+        seasons=current_seasons(now()) if args.current_seasons else tuple(args.seasons),
         endpoints=tuple(args.endpoints),
         session_keys=tuple(args.session_keys),
         dry_run=args.dry_run,
@@ -355,7 +402,10 @@ def main(
     try:
         store = store or DatabricksVolume()
         run_id = make_run_id(env, datetime.now(UTC))
-        return Run(options, client, store, run_id).execute()
+        run = Run(options, client, store, run_id)
+        code = run.execute()
+        write_outputs(env.get("GITHUB_OUTPUT"), run.outputs())
+        return code
     except (UsageError, StoreError, ManifestError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
