@@ -35,7 +35,8 @@ resources:
             pipeline_id: ${resources.pipelines.silver.id}
             full_refresh: false # las vistas materializadas se actualizan, no se recalculan a mano
           max_retries: 1 # SPEC-002 §5
-          disable_auto_optimization: true
+          # Sin `disable_auto_optimization`: la API no lo guarda en una tarea de pipeline (se leyó el
+          # job desplegado) y el plan lo mostraba como cambio pendiente en cada corrida.
           timeout_seconds: 1800
 
         - task_key: gold
