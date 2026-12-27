@@ -70,13 +70,23 @@ def register(spark, name, rows):
 
 
 def run_gold(
-    spark, laps, end, stints, pits=(), control=(), rainfall=False, patch=None, weather=None
+    spark,
+    laps,
+    end,
+    stints,
+    pits=(),
+    control=(),
+    rainfall=False,
+    patch=None,
+    weather=None,
+    extra_sessions=(),
 ):
     """Corre los ocho archivos de Gold en orden y devuelve las filas de cada tabla por nombre.
 
     `stints` son (stint_number, compound, lap_start, lap_end, tyre_age_at_start) del piloto 1, o
     con el piloto al principio. `weather` reemplaza la única medición de `rainfall` por una lista
-    de (instante, lluvia).
+    de (instante, lluvia). `extra_sessions` agrega filas
+    al catálogo `sessions` (por ejemplo una carrera futura, sin vueltas).
 
     `patch` es {tabla: (viejo, nuevo)} para cambiar un texto del SQL; falla si no lo encuentra,
     así una prueba no pasa sin haber tocado nada.
@@ -85,7 +95,7 @@ def run_gold(
     register(
         spark,
         "sessions",
-        [(SESSION, 1, 2024, "Race", 19, "Spielberg", False, end)],
+        [(SESSION, 1, 2024, "Race", 19, "Spielberg", False, end), *extra_sessions],
     )
     drivers = sorted({row[1] for row in laps})
     register(spark, "drivers", [(SESSION, d) for d in drivers])
@@ -472,3 +482,27 @@ def test_sin_brecha_la_parada_no_queda_marcada(spark):
     [row] = gold["fct_pit_loss"]
     assert row["baseline_gap_s"] == pytest.approx(0.0)
     assert row["baseline_drift"] is False
+
+
+def test_carrera_futura_del_calendario_no_entra_en_ninguna_tabla(spark):
+    """OpenF1 publica el calendario del año siguiente: la carrera sin terminar llega a `sessions`
+    sin vueltas y no debe sumar circuitos ni filas de cobertura ni de períodos."""
+    future = datetime.now(UTC) + timedelta(days=60)
+    calendar = [
+        (2, 2, 2027, "Race", 20, "Melbourne", False, future),
+        (3, 2, 2027, "Race", 21, "Sakhir", False, None),  # sin date_end: no se sabe si terminó
+    ]
+    laps, starts, end = lap_table(DURATIONS, (11,))
+    gold = run_gold(spark, laps, end, TWO_STINTS, [pit(10, starts)], extra_sessions=calendar)
+    assert [row["circuit_key"] for row in gold["dim_circuit"]] == [19]
+    assert [row["session_key"] for row in gold["pit_loss_coverage"]] == [SESSION]
+    assert {row["session_key"] for row in gold["fct_pit_loss"]} == {SESSION}
+    assert {row["session_key"] for row in gold["fct_clean_laps"]} == {SESSION}
+
+
+def test_la_carrera_que_ya_terminó_sigue_entrando(spark):
+    past = datetime.now(UTC) - timedelta(days=1)
+    calendar = [(2, 2, 2027, "Race", 20, "Melbourne", False, past)]
+    laps, starts, end = lap_table(DURATIONS, (11,))
+    gold = run_gold(spark, laps, end, TWO_STINTS, [pit(10, starts)], extra_sessions=calendar)
+    assert sorted(row["circuit_key"] for row in gold["dim_circuit"]) == [19, 20]

@@ -11,7 +11,10 @@ CREATE OR REPLACE TABLE pitwall.gold.pit_loss_coverage AS
 WITH races AS (
   SELECT session_key, year AS season, circuit_key, circuit_short_name
   FROM pitwall.silver.sessions
+  -- Sólo carreras que ya terminaron: OpenF1 publica el calendario del año siguiente y esas
+  -- sesiones llegan al catálogo sin vueltas ni paradas.
   WHERE session_name = 'Race' AND NOT coalesce(is_cancelled, false)
+    AND date_end <= current_timestamp()
 ),
 per_driver AS (
   SELECT session_key, driver_number, count(*) AS rows_, max(lap_number) AS last_lap

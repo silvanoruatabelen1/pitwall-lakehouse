@@ -62,3 +62,14 @@ def test_to_local_renombra_tablas_sin_tocar_la_logica():
 @pytest.mark.parametrize("table", TABLES, ids=lambda t: t.name)
 def test_to_local_no_deja_nombres_de_unity_catalog(table):
     assert "pitwall." not in to_local(statement(table))
+
+
+@pytest.mark.parametrize("table", TABLES, ids=lambda t: t.name)
+def test_quien_lee_sessions_sólo_toma_carreras_terminadas(table):
+    """El calendario del año siguiente ya está publicado: toda lectura de `silver.sessions` filtra
+    por `date_end`, como filtra las canceladas."""
+    sql = statement(table)
+    if "pitwall.silver.sessions" not in sql:
+        return
+    assert "NOT coalesce(is_cancelled, false)" in sql
+    assert "date_end <= current_timestamp()" in sql
