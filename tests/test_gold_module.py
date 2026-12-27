@@ -6,7 +6,16 @@ import re
 
 import pytest
 
-from pitwall.gold import BY_NAME, GOLD_DIR, TABLES, read_sql, statement, to_local
+from pitwall.gold import (
+    BY_NAME,
+    GOLD_DIR,
+    INJECTED_FAILURE_SQL,
+    TABLES,
+    read_sql,
+    run_all,
+    statement,
+    to_local,
+)
 
 GOLD_REF = re.compile(r"pitwall\.gold\.(\w+)")
 
@@ -73,3 +82,48 @@ def test_quien_lee_sessions_sólo_toma_carreras_terminadas(table):
         return
     assert "NOT coalesce(is_cancelled, false)" in sql
     assert "date_end <= current_timestamp()" in sql
+
+
+def test_run_all_ejecuta_cada_tabla_en_orden_y_mide_el_tiempo():
+    executed: list[str] = []
+    ticks = iter(range(0, 1000, 3))
+    results = run_all(executed.append, clock=lambda: next(ticks))
+    assert executed == [statement(t) for t in TABLES]
+    assert [r["table"] for r in results] == [t.name for t in TABLES]
+    assert all(r["seconds"] == 3 for r in results)
+
+
+def test_run_all_corta_en_la_primera_sentencia_que_falla():
+    executed: list[str] = []
+
+    def sql(text: str) -> None:
+        executed.append(text)
+        if "pitwall.gold.fct_clean_laps AS" in text:
+            raise RuntimeError("falla de prueba")
+
+    with pytest.raises(RuntimeError, match="falla de prueba"):
+        run_all(sql)
+    names = [t.name for t in TABLES]
+    assert len(executed) == names.index("fct_clean_laps") + 1, "las siguientes no se ejecutan"
+
+
+def test_falla_inducida_ocurre_antes_de_tocar_ninguna_tabla():
+    executed: list[str] = []
+
+    def sql(text: str) -> None:
+        executed.append(text)
+        if text == INJECTED_FAILURE_SQL:
+            raise RuntimeError("TABLE_OR_VIEW_NOT_FOUND")
+
+    with pytest.raises(RuntimeError, match="TABLE_OR_VIEW_NOT_FOUND"):
+        run_all(sql, inject_failure="gold")
+    assert executed == [INJECTED_FAILURE_SQL], "ninguna sentencia CREATE OR REPLACE llegó a correr"
+    assert not re.search(r"CREATE\s+OR\s+REPLACE", INJECTED_FAILURE_SQL, re.IGNORECASE)
+
+
+@pytest.mark.parametrize("value", ["silver", "GOLD", "golt", " gold"])
+def test_run_all_rechaza_un_valor_de_falla_desconocido(value):
+    executed: list[str] = []
+    with pytest.raises(ValueError, match="inject_failure"):
+        run_all(executed.append, inject_failure=value)
+    assert executed == []
