@@ -32,8 +32,20 @@ corre gold y lo que depende de gold (quality); bronze y silver quedan fuera de e
 | Silver | las 16 tablas con el mismo conteo y hash que antes |
 
 Hora de la falla: 18:15:12 (UTC-3) según la API de Databricks. El reloj de esta máquina marcó
-18:12:12: hay unos 3 minutos entre los dos relojes, sin investigar. Correo de aviso: pendiente (lo
-confirma Belén con una captura).
+18:12:12; el correo llegó a las 18:15, así que el reloj atrasado era el de esta máquina.
+
+## Correo de aviso
+
+![Correo de Databricks por la falla de gold](prueba_b_correo.png)
+
+El correo llegó a las 18:15 (UTC-3). Trae el nombre del job (`pitwall_job`), la tarea que falló
+(`gold`) y el mensaje de error del job (`Task gold failed with message: Workload failed, see run
+output for details. This caused all downstream tasks to get skipped.`), con estado `Failed`, inicio
+2026-12-27 21:14:57 UTC y duración 15 s. La causa concreta (`TABLE_OR_VIEW_NOT_FOUND`) no está en el
+correo: está en la salida del run.
+
+En la imagen se taparon con rectángulos sólidos datos personales y del workspace: el ID del
+workspace, los de job y run, los enlaces y el botón de acceso.
 
 ## A tener en cuenta
 
