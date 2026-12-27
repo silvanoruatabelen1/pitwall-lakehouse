@@ -1,13 +1,19 @@
 name: ingest
 
-# Extracción de OpenF1 hacia el volumen de Unity Catalog (SPEC-001). Por ahora sólo manual;
-# la ejecución programada es de la SPEC-002.
+# Extracción de OpenF1 hacia el volumen de Unity Catalog (SPEC-001) y, si hubo archivos de sesión
+# nuevos, corrida de `pitwall_job` (SPEC-002 §3). Programada los martes a las 12:07 UTC, unas 45 h
+# después de una carrera de domingo (el filtro de 24 h está en `ingestion/plan.py`); el minuto 7
+# evita la hora en punto, que GitHub documenta como de carga alta. A mano con `workflow_dispatch`.
+# GitHub corre las programadas sólo desde la rama por defecto, puede demorarlas o descartarlas con
+# carga alta, y en un repositorio público las desactiva a los 60 días sin actividad.
 on:
+  schedule:
+    - cron: "7 12 * * 2"
   workflow_dispatch:
     inputs:
       seasons:
-        description: "Temporadas, separadas por espacio (por ejemplo: 2024)"
-        required: true
+        description: "Temporadas, separadas por espacio (por ejemplo: 2024). Vacío: el año en curso"
+        required: false
         default: "2024"
       session_keys:
         description: "Sesiones concretas, separadas por espacio (vacío: descubrir todas las carreras)"
@@ -18,11 +24,15 @@ on:
         required: false
         default: ""
       dry_run:
-        description: "Sólo planificar: no pide datos ni escribe en el volumen"
+        description: "Sólo planificar: no pide datos, no escribe en el volumen ni corre el job"
         type: boolean
         default: true
       force:
         description: "Volver a extraer aunque ya esté hecho (archivo nuevo con sufijo de corrida)"
+        type: boolean
+        default: false
+      run_databricks:
+        description: "Correr el job aunque no haya archivos de sesión nuevos (si falló la semana anterior)"
         type: boolean
         default: false
 
@@ -36,9 +46,11 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ingest:
+  extract:
     runs-on: ubuntu-24.04
     timeout-minutes: 60  # el backfill 2023-2025 son 426 solicitudes a 2,5 s: unos 18 minutos
+    outputs:
+      session_files: ${{ steps.extract.outputs.session_files }}
     steps:
       # Mismas acciones y SHA que ci.yml (un tag se puede mover; el comentario dice cuál es).
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
@@ -51,8 +63,11 @@ jobs:
         # Sólo dependencias de ejecución, exactas y con hash: este job maneja el token.
         run: python -m pip install --require-hashes -r requirements.txt
       - name: Extraer
+        id: extract
         # Los secretos y las entradas viajan por variables de entorno y sólo a este paso: nunca
         # se interpolan en el texto del script (inyección) ni los ven las acciones de arriba.
+        # En una corrida programada `inputs` está vacío: sin temporadas se usa el año en curso
+        # (y en enero también el anterior); `dry_run` y `force` quedan falsos.
         env:
           DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
           DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
@@ -71,10 +86,96 @@ jobs:
           read -ra seasons <<< "${IN_SEASONS}"
           read -ra keys <<< "${IN_SESSION_KEYS}"
           read -ra endpoints <<< "${IN_ENDPOINTS}"
-          args=(--seasons "${seasons[@]}")
+          if [ "${#seasons[@]}" -gt 0 ]; then
+            args=(--seasons "${seasons[@]}")
+          else
+            args=(--current-seasons)
+          fi
           [ "${#keys[@]}" -gt 0 ] && args+=(--session-keys "${keys[@]}")
           [ "${#endpoints[@]}" -gt 0 ] && args+=(--endpoints "${endpoints[@]}")
           [ "${IN_DRY_RUN}" = "true" ] && args+=(--dry-run)
           [ "${IN_FORCE}" = "true" ] && args+=(--force)
           # argparse valida cada valor (enteros y endpoints conocidos); lo demás se rechaza.
+          # El extractor escribe `session_files`, `failed` y `failed_deadline` en $GITHUB_OUTPUT.
           python -m ingestion.run "${args[@]}"
+      - name: Decisión sobre el job
+        if: steps.extract.outcome == 'success'
+        env:
+          SESSION_FILES: ${{ steps.extract.outputs.session_files }}
+          IN_DRY_RUN: ${{ inputs.dry_run }}
+          IN_RUN: ${{ inputs.run_databricks }}
+        run: |
+          if [ "${IN_DRY_RUN}" = "true" ]; then
+            echo "Dry-run: no se dispara el job." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${SESSION_FILES}" != "0" ]; then
+            echo "${SESSION_FILES} archivos de sesión nuevos: se dispara el job." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${IN_RUN}" = "true" ]; then
+            echo "Sin archivos de sesión nuevos, pero se pidió correr el job a mano." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Sin archivos de sesión nuevos: no se dispara el job (SPEC-002 CA-01)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  run-job:
+    # Sólo si la extracción terminó sin FAILED transitorios (su paso falla y el job queda en
+    # `failure`) y subió al menos un archivo de sesión, o si se pidió a mano. Una salida vacía
+    # (el extractor no la escribió) cuenta como "ninguno": ante la duda, no se dispara.
+    needs: extract
+    if: >-
+      needs.extract.result == 'success' && inputs.dry_run != true &&
+      ((needs.extract.outputs.session_files != '' && needs.extract.outputs.session_files != '0')
+      || inputs.run_databricks == true)
+    runs-on: ubuntu-24.04
+    # Un job normal tarda unos minutos; con los reintentos de bronze y silver agotados llegaría a
+    # unos 100. Si este límite corta antes, la corrida de Actions falla (correo de GitHub) y el job
+    # sigue en Databricks con su propio aviso por correo.
+    timeout-minutes: 60
+    # Un despliegue y una corrida no se pisan.
+    concurrency:
+      group: databricks-bundle
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: databricks/setup-cli@e1dad86b08f6ea07707aea128ec4bfa76af8db55  # v1.28.0
+        with:
+          version: 1.28.0  # la misma CLI que se usa en local
+      - name: Correr pitwall_job
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: |
+          set -euo pipefail
+          # El repositorio es público: el usuario del workspace (que sale en las rutas) no va al log.
+          # Si no se puede obtener, se corta antes de imprimir nada: `echo "$(falla)"` no falla.
+          user="$(databricks current-user me --output json | jq -r .userName)"
+          if [ -z "${user}" ] || [ "${user}" = "null" ]; then
+            echo "::error::No se pudo obtener el usuario del workspace para ocultarlo del log"
+            exit 1
+          fi
+          echo "::add-mask::${user}"
+          # Espera a que termine; si el job falla, el comando falla y esta corrida queda en rojo.
+          databricks bundle run pitwall_job
+
+  token:
+    # Al final y aunque algo haya fallado: el control corre después de procesar los datos y hace
+    # fallar la corrida si al token le quedan menos de 14 días.
+    needs: [extract, run-job]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version-file: .python-version
+      - name: Instalar
+        run: python -m pip install --require-hashes -r requirements.txt
+      - name: Vencimiento del token
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+          DATABRICKS_TOKEN_COMMENT: ${{ vars.DATABRICKS_TOKEN_COMMENT }}
+        run: python -m ingestion.token_check --min-days 14
