@@ -188,14 +188,6 @@ def keys_sql(entries: Sequence[tuple[str, Sequence[str]]]) -> str:
     return " UNION ALL ".join(parts)
 
 
-def quarantine_rules_sql(tables: Sequence[str]) -> str:
-    return " UNION ALL ".join(
-        f"SELECT '{t}' AS t, rule, count(*) AS n FROM {t} "
-        f"LATERAL VIEW explode(_failed_rules) x AS rule GROUP BY rule"
-        for t in tables
-    )
-
-
 def expectations_sql(entries: Sequence[tuple[str, str, str]]) -> str:
     """(tabla, nombre de la expectativa, restricción): cuántas filas no la cumplen. Una restricción
     que da nulo cuenta como incumplida, igual que en el registro de eventos del pipeline."""
@@ -647,12 +639,20 @@ def _group_by_endpoint(keys: Iterable[Key]) -> dict[str, list[Key]]:
     return dict(grouped)
 
 
-def previous_gold_sql(report: str) -> str:
-    """Filas de cada tabla de Gold en la corrida anterior del reporte (la última que no es ésta)."""
+def previous_gold_sql(report: str, run_id: str) -> str:
+    """Filas de cada tabla de Gold en la corrida anterior del reporte: la última que no es
+    `run_id`. Un repair run repite el `run_id`; sin excluirlo, la "anterior" sería esta misma."""
+    me = _literal(run_id)
     return f"""SELECT scope, observed FROM {report}
                WHERE layer = 'gold' AND control = 'filas'
-                 AND run_id = (SELECT run_id FROM {report} GROUP BY run_id
-                               ORDER BY max(run_ts) DESC LIMIT 1)"""
+                 AND run_id = (SELECT run_id FROM {report} WHERE run_id <> {me}
+                               GROUP BY run_id ORDER BY max(run_ts) DESC LIMIT 1)"""
+
+
+def delete_run_sql(report: str, run_id: str) -> str:
+    """Borra las filas de una corrida antes de insertarlas de nuevo. Un repair run conserva el
+    `run_id`: sin esto, el reporte tendría dos veces cada control de esa corrida."""
+    return f"DELETE FROM {report} WHERE run_id = {_literal(run_id)}"
 
 
 # --- salida -------------------------------------------------------------------------------------

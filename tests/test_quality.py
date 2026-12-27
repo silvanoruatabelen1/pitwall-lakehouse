@@ -261,6 +261,16 @@ def test_insert_escapa_comillas_y_barras_y_lleva_una_fila_por_control():
     assert "'fail'" in sql and "'ok'" in sql
 
 
+def test_un_repair_run_reemplaza_sus_filas_y_no_se_toma_como_su_propia_corrida_anterior():
+    report = "pitwall.quality.run_report"
+    # El DELETE es de la corrida actual y escapa su identificador como el INSERT.
+    assert quality.delete_run_sql(report, "42") == f"DELETE FROM {report} WHERE run_id = '42'"
+    assert r"run_id = 'a\'b'" in quality.delete_run_sql(report, "a'b")
+    # "La anterior" se busca entre las corridas que NO son la actual.
+    previous = quality.previous_gold_sql(report, "42")
+    assert f"FROM {report} WHERE run_id <> '42'" in previous
+
+
 def test_el_resumen_lista_errores_y_advertencias():
     controls = [
         Control("a", "bronze", "laps", ERROR, False, "1", "0"),

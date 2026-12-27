@@ -34,7 +34,8 @@ with open(dbutils.widgets.get("manifest_path"), encoding="utf-8") as manifest_fi
 
 spark.sql(quality.REPORT_DDL.format(table=layout.report))
 previous = {
-    row["scope"]: int(row["observed"]) for row in run_sql(quality.previous_gold_sql(layout.report))
+    row["scope"]: int(row["observed"])
+    for row in run_sql(quality.previous_gold_sql(layout.report, run_id))
 }
 # Advertencias de Silver (DQ-03, 04, 05) y DQ-07 sobre `dq_pit_coverage`, medidas sobre las tablas
 # publicadas: Silver se recalcula entera en cada actualización, así que es lo mismo que contó la
@@ -55,6 +56,8 @@ controls = quality.collect(
 # `timezone.utc` y no `datetime.UTC` (3.11+): el bundle no fija la versión del entorno serverless
 # y un ImportError acá costaría una corrida completa del job.
 run_ts = datetime.now(timezone.utc)  # noqa: UP017
+# Un repair run del job repite el `run_id`: se reemplazan las filas de esa corrida, no se duplican.
+spark.sql(quality.delete_run_sql(layout.report, run_id))
 spark.sql(quality.insert_sql(layout.report, run_id, run_ts, controls))
 print(quality.summary(controls))
 

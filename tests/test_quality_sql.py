@@ -283,5 +283,9 @@ def test_el_reporte_se_inserta_con_el_texto_generado_y_la_corrida_siguiente_lo_l
     assert frame.count() == len(controls)
     assert frame.where("status = 'fail' AND severity = 'error'").count() == 0
     frame.createOrReplaceGlobalTempView("report")
-    rows = run_sql_in(spark)(quality.previous_gold_sql("global_temp.report"))
+    run = run_sql_in(spark)
+    # La corrida siguiente ve a ésta como la anterior...
+    rows = run(quality.previous_gold_sql("global_temp.report", "run-2"))
     assert {r["scope"]: int(r["observed"]) for r in rows} == {"g_ok": 2}
+    # ...pero un repair de la misma corrida no se toma a sí mismo como la anterior.
+    assert run(quality.previous_gold_sql("global_temp.report", "run-1")) == []
