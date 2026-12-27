@@ -99,31 +99,41 @@ jobs:
           # El extractor escribe `session_files`, `failed` y `failed_deadline` en $GITHUB_OUTPUT.
           python -m ingestion.run "${args[@]}"
       - name: Decisión sobre el job
-        if: steps.extract.outcome == 'success'
+        # También cuando la extracción falló: es cuando más importa decir qué se subió y qué pasa.
+        if: ${{ !cancelled() && steps.extract.conclusion != 'skipped' }}
         env:
+          EXTRACT: ${{ steps.extract.outcome }}
           SESSION_FILES: ${{ steps.extract.outputs.session_files }}
           IN_DRY_RUN: ${{ inputs.dry_run }}
           IN_RUN: ${{ inputs.run_databricks }}
         run: |
+          files="${SESSION_FILES:-0}"
+          # El mismo orden que la condición de `run-job`.
           if [ "${IN_DRY_RUN}" = "true" ]; then
-            echo "Dry-run: no se dispara el job." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${SESSION_FILES}" != "0" ]; then
-            echo "${SESSION_FILES} archivos de sesión nuevos: se dispara el job." >> "$GITHUB_STEP_SUMMARY"
+            msg="Dry-run: no se dispara el job."
           elif [ "${IN_RUN}" = "true" ]; then
-            echo "Sin archivos de sesión nuevos, pero se pidió correr el job a mano." >> "$GITHUB_STEP_SUMMARY"
+            msg="Se pidió correr el job a mano: se dispara (archivos de sesión nuevos: ${files})."
+          elif [ "${EXTRACT}" != "success" ]; then
+            msg="La extracción falló con ${files} archivos de sesión ya subidos: el job NO se dispara."
+            msg="${msg} Esos archivos no se cuentan como nuevos la semana que viene: cuando se"
+            msg="${msg} resuelva, correr de nuevo con run_databricks=true."
+          elif [ "${files}" != "0" ]; then
+            msg="${files} archivos de sesión nuevos: se dispara el job."
           else
-            echo "Sin archivos de sesión nuevos: no se dispara el job (SPEC-002 CA-01)." >> "$GITHUB_STEP_SUMMARY"
+            msg="Sin archivos de sesión nuevos: no se dispara el job (SPEC-002 CA-01)."
           fi
+          echo "${msg}" >> "$GITHUB_STEP_SUMMARY"
 
   run-job:
-    # Sólo si la extracción terminó sin FAILED transitorios (su paso falla y el job queda en
-    # `failure`) y subió al menos un archivo de sesión, o si se pidió a mano. Una salida vacía
-    # (el extractor no la escribió) cuenta como "ninguno": ante la duda, no se dispara.
+    # Automático: la extracción terminó sin FAILED transitorios (si no, su paso falla) y subió al
+    # menos un archivo de sesión. Una salida vacía cuenta como "ninguno": ante la duda, no se
+    # dispara. A mano: `run_databricks` lo corre siempre, aun si la extracción falló, para
+    # procesar lo que ya se subió (no se vuelve a contar como nuevo en la corrida siguiente).
     needs: extract
     if: >-
-      needs.extract.result == 'success' && inputs.dry_run != true &&
-      ((needs.extract.outputs.session_files != '' && needs.extract.outputs.session_files != '0')
-      || inputs.run_databricks == true)
+      ${{ !cancelled() && inputs.dry_run != true && (inputs.run_databricks == true ||
+      (needs.extract.result == 'success' && needs.extract.outputs.session_files != ''
+      && needs.extract.outputs.session_files != '0')) }}
     runs-on: ubuntu-24.04
     # Este límite nunca debe cortar antes que los del propio job: qué hace `bundle run` cuando
     # Actions lo mata no está verificado (no se sabe si cancela la corrida en Databricks, y una
