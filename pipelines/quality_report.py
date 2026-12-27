@@ -11,7 +11,7 @@
 
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 
 sys.path.append(dbutils.widgets.get("src_path"))
 
@@ -52,7 +52,10 @@ controls = quality.collect(
 
 # COMMAND ----------
 
-spark.sql(quality.insert_sql(layout.report, run_id, datetime.now(UTC), controls))
+# `timezone.utc` y no `datetime.UTC` (3.11+): el bundle no fija la versión del entorno serverless
+# y un ImportError acá costaría una corrida completa del job.
+run_ts = datetime.now(timezone.utc)  # noqa: UP017
+spark.sql(quality.insert_sql(layout.report, run_id, run_ts, controls))
 print(quality.summary(controls))
 
 errors = quality.failures(controls)
