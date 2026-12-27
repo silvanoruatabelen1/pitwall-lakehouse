@@ -69,9 +69,11 @@ jobs:
     timeout-minutes: 15
     # Revisor requerido: el despliegue espera la aprobación manual y sólo corre desde `main`.
     environment: databricks-deploy
-    # Un despliegue y una corrida del job no se pisan.
+    # Un despliegue a la vez. No se comparte grupo con la corrida del job (`ingest.yml`): GitHub
+    # guarda una sola ejecución pendiente por grupo y descartaría la del martes. Evitar desplegar
+    # mientras el job corre queda de tu lado, y la aprobación manual lo permite.
     concurrency:
-      group: databricks-bundle
+      group: deploy-bundle
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0

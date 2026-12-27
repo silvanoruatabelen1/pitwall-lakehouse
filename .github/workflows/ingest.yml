@@ -125,14 +125,15 @@ jobs:
       ((needs.extract.outputs.session_files != '' && needs.extract.outputs.session_files != '0')
       || inputs.run_databricks == true)
     runs-on: ubuntu-24.04
-    # Un job normal tarda unos minutos; con los reintentos de bronze y silver agotados llegaría a
-    # unos 100. Si este límite corta antes, la corrida de Actions falla (correo de GitHub) y el job
-    # sigue en Databricks con su propio aviso por correo.
-    timeout-minutes: 60
-    # Un despliegue y una corrida no se pisan.
-    concurrency:
-      group: databricks-bundle
-      cancel-in-progress: false
+    # Este límite nunca debe cortar antes que los del propio job: qué hace `bundle run` cuando
+    # Actions lo mata no está verificado (no se sabe si cancela la corrida en Databricks, y una
+    # Gold a medias no es atómica). El peor caso de pitwall_job son 190 min (bronze 3 intentos
+    # de 30 min, silver 2 de 30, gold 20, quality 20); lo normal son minutos. Si algo se cuelga,
+    # el que corta es el timeout de la tarea, con su aviso por correo.
+    timeout-minutes: 210
+    # Sin grupo de concurrencia propio: ya está serializado por el `ingest` del workflow, y
+    # compartir uno con el despliegue haría que GitHub descarte en silencio la corrida pendiente
+    # (admite una sola por grupo) mientras un despliegue espera aprobación.
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
