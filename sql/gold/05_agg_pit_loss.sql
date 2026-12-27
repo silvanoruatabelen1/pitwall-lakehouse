@@ -8,7 +8,16 @@
 -- medir el carril de boxes.
 -- `n_stops_*` y `n_races_*` dicen cuánto de cada circuito entró: la cifra de un circuito con pocas
 -- paradas o una sola carrera es débil y se ve acá mismo.
+-- Sólo las temporadas de `model_params` (`pit_loss_first_season` a `pit_loss_last_season`): una
+-- temporada cargada después no se mezcla con la cifra ya publicada sin que alguien lo decida.
+-- Un circuito sin carreras en ese rango no tiene fila.
 CREATE OR REPLACE TABLE pitwall.gold.agg_pit_loss AS
+WITH p AS (
+  SELECT
+    max(CASE WHEN name = 'pit_loss_first_season' THEN value END) AS first_season,
+    max(CASE WHEN name = 'pit_loss_last_season' THEN value END) AS last_season
+  FROM pitwall.gold.model_params
+)
 SELECT
   circuit_key,
   min(circuit_short_name) AS circuit_short_name,
@@ -26,4 +35,6 @@ SELECT
   stddev_samp(CASE WHEN in_main_figure THEN pit_loss_s END) AS pit_loss_stddev_s,
   median(CASE WHEN in_main_figure THEN lane_duration END) AS lane_duration_median_s
 FROM pitwall.gold.fct_pit_loss
+CROSS JOIN p
+WHERE season BETWEEN p.first_season AND p.last_season
 GROUP BY circuit_key;
