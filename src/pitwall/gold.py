@@ -24,6 +24,16 @@ from pathlib import Path
 GOLD_DIR = Path(__file__).resolve().parents[2] / "sql" / "gold"
 SILVER, GOLD = "pitwall.silver", "pitwall.gold"
 
+# Qué carreras entran a Gold: las que ya terminaron y no se cancelaron. Cada SQL que lee
+# `silver.sessions` lo repite (un archivo SQL no puede importar nada) y un test verifica que cada
+# fragmento esté en cada uno; el reporte de calidad arma desde acá las mismas carreras para
+# comparar Silver con Gold sobre el mismo universo.
+RACE_FILTER = (
+    "session_name = 'Race'",
+    "NOT coalesce(is_cancelled, false)",
+    "date_end <= current_timestamp()",
+)
+
 
 @dataclass(frozen=True)
 class GoldTable:

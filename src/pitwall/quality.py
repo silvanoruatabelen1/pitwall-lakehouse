@@ -26,7 +26,7 @@ from typing import Any
 
 from pitwall.bronze import ENDPOINTS
 from pitwall.expected import BY_PATH, latest_succeeded
-from pitwall.gold import GoldTable
+from pitwall.gold import RACE_FILTER, GoldTable
 
 ERROR, WARNING, INFO = "error", "warning", "info"
 RunSql = Callable[[str], list[dict]]
@@ -186,6 +186,59 @@ def keys_sql(entries: Sequence[tuple[str, Sequence[str]]]) -> str:
             f"(SELECT count(*) FROM {table} WHERE {nulls}) AS nulls"
         )
     return " UNION ALL ".join(parts)
+
+
+def quarantine_rules_sql(tables: Sequence[str]) -> str:
+    """Filas en cuarentena por tabla y regla; una que falla varias cuenta en cada una."""
+    return " UNION ALL ".join(
+        f"SELECT '{t}' AS t, rule, count(*) AS n FROM {t} "
+        f"LATERAL VIEW explode(_failed_rules) x AS rule GROUP BY rule"
+        for t in tables
+    )
+
+
+def eligible_races_sql(silver: str) -> str:
+    """Las carreras que Gold usa: las mismas condiciones que sus SQL (`gold.RACE_FILTER`)."""
+    return f"SELECT session_key FROM {silver}.sessions WHERE {' AND '.join(RACE_FILTER)}"
+
+
+def reconciliation_sql(silver: str, gold: str) -> str:
+    """Una fila con lo que Silver tiene y Gold debería tener, sobre las carreras elegibles."""
+    return f"""
+WITH races AS ({eligible_races_sql(silver)}),
+stops AS (SELECT session_key, driver_number, lap_number FROM {silver}.pit_stops
+          WHERE session_key IN (SELECT session_key FROM races)),
+fct AS (SELECT session_key, driver_number, lap_number, count(*) AS n
+        FROM {gold}.fct_pit_loss GROUP BY session_key, driver_number, lap_number),
+laps AS (SELECT DISTINCT session_key FROM {silver}.laps),
+clean AS (SELECT DISTINCT session_key FROM {gold}.fct_clean_laps)
+SELECT
+  (SELECT count(*) FROM stops) AS stops,
+  (SELECT count(*) FROM stops s LEFT JOIN fct f ON f.session_key = s.session_key
+     AND f.driver_number = s.driver_number AND f.lap_number = s.lap_number
+   WHERE f.n IS NULL) AS stops_missing,
+  (SELECT count(*) FROM stops s JOIN fct f ON f.session_key = s.session_key
+     AND f.driver_number = s.driver_number AND f.lap_number = s.lap_number
+   WHERE f.n > 1) AS stops_repeated,
+  (SELECT count(*) FROM races) AS races,
+  (SELECT count(*) FROM races r
+   WHERE NOT EXISTS (SELECT 1 FROM {gold}.pit_loss_coverage c
+                     WHERE c.session_key = r.session_key)) AS races_without_coverage,
+  (SELECT count(*) FROM races r JOIN laps l ON l.session_key = r.session_key) AS races_with_laps,
+  (SELECT count(*) FROM races r JOIN laps l ON l.session_key = r.session_key
+   WHERE NOT EXISTS (SELECT 1 FROM clean c WHERE c.session_key = r.session_key))
+     AS races_without_clean_laps"""
+
+
+def clean_laps_sql(silver: str, gold: str) -> str:
+    """Por carrera elegible: vueltas en Silver y vueltas que quedaron limpias en Gold."""
+    return f"""
+WITH races AS ({eligible_races_sql(silver)}),
+s AS (SELECT session_key, count(*) AS n FROM {silver}.laps GROUP BY session_key),
+c AS (SELECT session_key, count(*) AS n FROM {gold}.fct_clean_laps GROUP BY session_key)
+SELECT r.session_key, coalesce(s.n, 0) AS silver_laps, coalesce(c.n, 0) AS clean_laps
+FROM races r LEFT JOIN s ON s.session_key = r.session_key
+LEFT JOIN c ON c.session_key = r.session_key"""
 
 
 def expectations_sql(entries: Sequence[tuple[str, str, str]]) -> str:
@@ -493,9 +546,108 @@ def empty_reextractions(
     return controls
 
 
+def quarantine_rows(tables: Sequence[str], rows: Sequence[Mapping[str, Any]]) -> list[Control]:
+    """Cuarentena: advertencia por cada (tabla, regla) con al menos una fila. Silver sólo se frena
+    por encima de su tolerancia (1 %); por debajo, estas filas quedan fuera de Gold sin aviso.
+    `rows` son las filas de `quarantine_rules_sql`; una tabla sin filas da un control en verde."""
+    by_table: dict[str, list[tuple[str, int]]] = defaultdict(list)
+    for row in rows:
+        by_table[row["t"]].append((row["rule"], int(row["n"])))
+    controls = []
+    for table in tables:
+        found = sorted(by_table.get(table, []))
+        if not found:
+            controls.append(
+                Control("cuarentena_con_filas", "silver", table, WARNING, True, "0", "0")
+            )
+        controls += [
+            Control(
+                "cuarentena_con_filas",
+                "silver",
+                f"{table}/{rule}",
+                WARNING,
+                False,
+                str(n),
+                "0",
+                f"{n} filas de {table} en cuarentena por la regla {rule}",
+            )
+            for rule, n in found
+        ]
+    return controls
+
+
+def silver_to_gold(row: Mapping[str, Any]) -> list[Control]:
+    """Silver contra Gold sobre las carreras terminadas y no canceladas: tres errores. Si una
+    parada, una carrera o las vueltas de una carrera se pierden entre las capas, la cifra de Gold
+    está calculada sobre menos datos de los que hay y nada más lo avisa. `row` es la fila de
+    `reconciliation_sql`. No se comparan totales de vueltas: `fct_clean_laps` descarta a
+    propósito."""
+    missing, repeated = int(row["stops_missing"]), int(row["stops_repeated"])
+    no_coverage = int(row["races_without_coverage"])
+    no_clean = int(row["races_without_clean_laps"])
+    return [
+        Control(
+            "paradas_de_silver_una_vez_en_gold",
+            "gold",
+            "fct_pit_loss",
+            ERROR,
+            missing == 0 and repeated == 0,
+            f"{missing} sin fila, {repeated} repetidas",
+            "0 sin fila, 0 repetidas",
+            f"{int(row['stops'])} paradas de Silver en carreras terminadas",
+        ),
+        Control(
+            "carreras_en_la_cobertura",
+            "gold",
+            "pit_loss_coverage",
+            ERROR,
+            no_coverage == 0,
+            f"{no_coverage} ausentes",
+            "0 ausentes",
+            f"{int(row['races'])} carreras terminadas",
+        ),
+        Control(
+            "carreras_con_vueltas_limpias",
+            "gold",
+            "fct_clean_laps",
+            ERROR,
+            no_clean == 0,
+            f"{no_clean} sin vueltas",
+            "0 sin vueltas",
+            f"{int(row['races_with_laps'])} carreras terminadas con vueltas en Silver",
+        ),
+    ]
+
+
+def clean_lap_share(rows: Sequence[Mapping[str, Any]]) -> list[Control]:
+    """Porcentaje de las vueltas de Silver que quedan como limpias, por carrera. Es un dato, no un
+    control: `fct_clean_laps` descarta vueltas a propósito (boxes, banderas, neutralizaciones...)
+    y no hay un umbral que separe lo normal de lo raro."""
+    controls = []
+    for row in sorted(rows, key=lambda r: int(r["session_key"])):
+        total, clean = int(row["silver_laps"]), int(row["clean_laps"])
+        controls.append(
+            Control(
+                "vueltas_limpias_pct",
+                "gold",
+                f"session_key={int(row['session_key'])}",
+                INFO,
+                True,
+                f"{100 * clean / total:.1f}" if total else "sin vueltas",
+                "",
+                f"{clean} de {total} vueltas de Silver",
+            )
+        )
+    return controls
+
+
 def gold_counts(current: Mapping[str, int], previous: Mapping[str, int] | None) -> list[Control]:
     """Filas de cada tabla de Gold (info) y una advertencia si una tiene menos que en la corrida
-    anterior. Las de Gold crecen con los datos: una baja casi siempre viene de aguas arriba."""
+    anterior. Las de Gold crecen con los datos: una baja casi siempre viene de aguas arriba.
+
+    Es un aviso de cambio, no un estado: avisa **una sola vez**. La corrida siguiente compara contra
+    el valor ya bajo y vuelve a verde aunque la causa siga. Lo que sí cae todas las veces es la
+    reconciliación con Silver (`silver_to_gold`)."""
     controls = []
     for table, rows in sorted(current.items()):
         controls.append(Control("filas", "gold", table, INFO, True, str(rows), ""))
@@ -509,6 +661,9 @@ def gold_counts(current: Mapping[str, int], previous: Mapping[str, int] | None) 
                 before is None or rows >= before,
                 str(rows),
                 f">= {before}" if before is not None else "sin corrida anterior",
+                "Baja respecto de la corrida anterior; avisa una sola vez."
+                if before is not None and rows < before
+                else "",
             )
         )
     return controls
@@ -592,6 +747,14 @@ def collect(
     controls += layer_counts(
         "silver", {k: v["quarantine"] for k, v in report.items()}, "filas_en_cuarentena"
     )
+    quarantined = [
+        f"{s}.{x.name}_quarantine" for x in specs if quarantine_n[f"{s}.{x.name}_quarantine"]
+    ]
+    rule_rows = run_sql(quarantine_rules_sql(quarantined)) if quarantined else []
+    controls += quarantine_rows(
+        [x.name for x in specs],
+        [{**r, "t": r["t"].removeprefix(f"{s}.").removesuffix("_quarantine")} for r in rule_rows],
+    )
     keys = run_sql(keys_sql([(f"{s}.{x.name}", x.keys) for x in specs]))
     controls += unique_keys(
         "silver",
@@ -629,6 +792,8 @@ def collect(
         for r in run_sql(counts_sql([f"{g}.{t.name}" for t in gold_tables]))
     }
     controls += gold_counts(gold_n, previous_gold)
+    controls += silver_to_gold(run_sql(reconciliation_sql(s, g))[0])
+    controls += clean_lap_share(run_sql(clean_laps_sql(s, g)))
     return controls
 
 

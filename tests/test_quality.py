@@ -245,6 +245,81 @@ def test_gold_sin_corrida_anterior_no_advierte():
     assert not quality.warnings(quality.gold_counts({"dim_circuit": 24}, {"dim_circuit": 24}))
 
 
+# --- Silver contra Gold, cuarentena y vueltas limpias -------------------------------------------
+RECONCILED = {
+    "stops": 1646,
+    "stops_missing": 0,
+    "stops_repeated": 0,
+    "races": 48,
+    "races_without_coverage": 0,
+    "races_with_laps": 48,
+    "races_without_clean_laps": 0,
+}
+
+
+def test_silver_y_gold_que_cierran_dan_tres_controles_en_verde_y_todos_son_error():
+    controls = quality.silver_to_gold(RECONCILED)
+    assert [c.control for c in controls] == [
+        "paradas_de_silver_una_vez_en_gold",
+        "carreras_en_la_cobertura",
+        "carreras_con_vueltas_limpias",
+    ]
+    assert all(c.ok and c.severity == ERROR for c in controls)
+    assert "1646 paradas de Silver" in controls[0].detail
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "failing"),
+    [
+        ("stops_missing", 1, "paradas_de_silver_una_vez_en_gold"),
+        ("stops_repeated", 2, "paradas_de_silver_una_vez_en_gold"),
+        ("races_without_coverage", 1, "carreras_en_la_cobertura"),
+        ("races_without_clean_laps", 3, "carreras_con_vueltas_limpias"),
+    ],
+)
+def test_cada_perdida_entre_silver_y_gold_es_un_error_con_su_nombre(field, value, failing):
+    controls = quality.silver_to_gold({**RECONCILED, field: value})
+    assert [c.control for c in quality.failures(controls)] == [failing]
+
+
+def test_las_vueltas_limpias_son_un_dato_por_carrera_sin_umbral():
+    rows = [
+        {"session_key": 9, "silver_laps": 1000, "clean_laps": 870},
+        {"session_key": 3, "silver_laps": 0, "clean_laps": 0},
+        {"session_key": 5, "silver_laps": 3, "clean_laps": 1},
+    ]
+    controls = quality.clean_lap_share(rows)
+    assert [c.scope for c in controls] == ["session_key=3", "session_key=5", "session_key=9"]
+    assert [c.observed for c in controls] == ["sin vueltas", "33.3", "87.0"]
+    assert all(c.severity == INFO and c.ok for c in controls)  # nunca falla, ni siquiera con 33 %
+    assert controls[2].detail == "870 de 1000 vueltas de Silver"
+
+
+def test_la_cuarentena_avisa_por_tabla_y_regla_y_una_tabla_sin_filas_queda_en_verde():
+    rows = [
+        {"t": "laps", "rule": "DQ-06", "n": "60"},
+        {"t": "laps", "rule": "DQ-01", "n": "2"},
+    ]
+    controls = quality.quarantine_rows(["drivers", "laps"], rows)
+    assert [(c.scope, c.observed, c.ok) for c in controls] == [
+        ("drivers", "0", True),
+        ("laps/DQ-01", "2", False),
+        ("laps/DQ-06", "60", False),
+    ]
+    assert all(c.severity == WARNING and c.control == "cuarentena_con_filas" for c in controls)
+    assert quality.failures(controls) == []  # advertencia: no frena la tarea
+    assert len(quality.warnings(controls)) == 2
+
+
+def test_la_baja_de_filas_de_gold_avisa_una_sola_vez():
+    first = quality.gold_counts({"t": 90}, {"t": 100})
+    drop = next(c for c in first if c.control == "gold_sin_caida_de_filas")
+    assert not drop.ok and "una sola vez" in drop.detail
+    # La corrida siguiente compara contra el valor ya bajo: la causa sigue y el aviso no.
+    second = quality.gold_counts({"t": 90}, {"t": 90})
+    assert quality.warnings(second) == []
+
+
 # --- salida ------------------------------------------------------------------------------------
 def test_insert_escapa_comillas_y_barras_y_lleva_una_fila_por_control():
     controls = [

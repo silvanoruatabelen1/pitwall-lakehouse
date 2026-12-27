@@ -29,6 +29,11 @@ DATE = "2024-06-30T13:00:00+00:00"
 GOOD = {"lap_duration": 90.0, "is_pit_out_lap": False}
 
 
+RACE_1 = {"date_end": "2024-06-30T14:00:00+00:00", "_path_session": None}  # idéntica x2
+FUTURE = {"date_end": "2099-01-01T00:00:00+00:00", "_path_session": None}
+CANCELLED = {"date_end": "2024-07-07T14:00:00+00:00", "is_cancelled": True, "_path_session": None}
+
+
 def lap(number, driver, run="r1", **extra):
     return {
         "session_key": 1,
@@ -43,9 +48,13 @@ def lap(number, driver, run="r1", **extra):
 # Cada endpoint con sus registros. Los comentarios dicen qué destino debe tener cada fila.
 RECORDS = {
     "meetings": [{"meeting_key": 1, "year": 2024, "circuit_key": 19}],
+    # Un catálogo es un solo archivo: `_path_session: None` agrupa todas las filas en el mismo.
     "sessions": [
-        {"session_key": 1, "meeting_key": 1, "year": 2024, "session_name": "Race"},
-        {"session_key": 1, "meeting_key": 1, "year": 2024, "session_name": "Race"},  # idéntica
+        {"session_key": 1, "meeting_key": 1, "year": 2024, "session_name": "Race", **RACE_1},
+        {"session_key": 1, "meeting_key": 1, "year": 2024, "session_name": "Race", **RACE_1},
+        # Una carrera que no terminó y una cancelada: Gold no las usa y la reconciliación tampoco.
+        {"session_key": 2, "meeting_key": 1, "year": 2024, "session_name": "Race", **FUTURE},
+        {"session_key": 3, "meeting_key": 1, "year": 2024, "session_name": "Race", **CANCELLED},
     ],
     "drivers": [
         {"session_key": 1, "driver_number": 1},
@@ -160,6 +169,8 @@ def warehouse(spark):
         checked[spec.name] = checked_frame(spark.table(f"global_temp.b_{spec.source}"), spec, refs)
         put(silver_frame(checked[spec.name], spec), f"s_{spec.name}")
         put(quarantine_frame(checked[spec.name]), f"s_{spec.name}_quarantine")
+    for name, (rows, ddl) in GOLD_SCENE.items():
+        put(values_df(spark, rows, ddl), f"g_{name}")
     put(values_df(spark, [(1, "a"), (2, "b")], "k BIGINT, v STRING"), "g_g_ok")
     put(values_df(spark, [(1,), (1,)], "k BIGINT"), "g_g_dup")
     yield spark
@@ -169,6 +180,37 @@ def warehouse(spark):
 
 GOLD_OK = (GoldTable("g_ok", ("k",), "x.sql"),)
 RULES = [("pitwall.silver.laps", "DQ-03", "coalesce(lap_duration BETWEEN 60 AND 200, false)")]
+
+
+KEYS3 = "session_key BIGINT, driver_number BIGINT, lap_number BIGINT"
+# Lo que Gold tiene si todo cierra con la escena: la parada de la 1, su cobertura y 3 de las 4
+# vueltas de Silver como limpias.
+GOLD_SCENE = {
+    "fct_pit_loss": ([(1, 1, 2)], KEYS3),
+    "pit_loss_coverage": ([(1,)], "session_key BIGINT"),
+    "fct_clean_laps": ([(1, 1, 1), (1, 1, 2), (1, 2, 1)], KEYS3),
+}
+
+
+def fresh_sql(spark):
+    """Como `run_sql_in` pero sin memorizar: para los escenarios que cambian tablas de Gold."""
+    return lambda sql: [row.asDict() for row in spark.sql(to_local(sql)).collect()]
+
+
+@pytest.fixture
+def gold_scene(warehouse):
+    """Cambia una tabla de Gold de la escena y la deja como estaba al terminar la prueba."""
+
+    def put(name, rows):
+        _, ddl = GOLD_SCENE[name]
+        # `values_df` pide al menos una fila: una tabla vacía es una de relleno que se filtra.
+        filler = [tuple(0 for _ in ddl.split(","))]
+        frame = values_df(warehouse, rows or filler, ddl)
+        (frame if rows else frame.where("false")).createOrReplaceGlobalTempView(f"g_{name}")
+
+    yield put
+    for name, (rows, _) in GOLD_SCENE.items():
+        put(name, rows)
 
 
 def collect(warehouse, manifest, gold=GOLD_OK, previous=None, rules=RULES):
@@ -199,6 +241,8 @@ def test_la_escena_cierra_sin_errores_y_las_advertencias_son_las_sembradas(wareh
     assert warned == {
         ("datos_rescatados", "weather"),  # una fila rescatada
         ("DQ-03", "laps"),  # una vuelta de 10 s
+        ("cuarentena_con_filas", "laps/DQ-01"),  # la vuelta sin número
+        ("cuarentena_con_filas", "laps/DQ-06"),  # la vuelta del piloto 9, que no está en drivers
     }, warned
     assert one(controls, "DQ-03", "laps").observed == "1"
 
@@ -289,3 +333,52 @@ def test_el_reporte_se_inserta_con_el_texto_generado_y_la_corrida_siguiente_lo_l
     assert {r["scope"]: int(r["observed"]) for r in rows} == {"g_ok": 2}
     # ...pero un repair de la misma corrida no se toma a sí mismo como la anterior.
     assert run(quality.previous_gold_sql("global_temp.report", "run-1")) == []
+
+
+def test_la_escena_cierra_con_gold_y_sólo_cuenta_la_carrera_terminada_y_no_cancelada(warehouse):
+    row = fresh_sql(warehouse)(quality.reconciliation_sql("pitwall.silver", "pitwall.gold"))[0]
+    # Las sesiones 2 (futura) y 3 (cancelada) no entran: es una sola carrera, y con vueltas.
+    assert (int(row["races"]), int(row["races_with_laps"]), int(row["stops"])) == (1, 1, 1)
+    controls = quality.silver_to_gold(row)
+    assert all(c.ok for c in controls), [c for c in controls if not c.ok]
+
+
+def test_la_cuarentena_de_la_escena_se_cuenta_por_tabla_y_regla(warehouse):
+    controls = collect(warehouse, manifest_for(RECORDS))
+    by_scope = {c.scope: c for c in controls if c.control == "cuarentena_con_filas"}
+    assert by_scope["laps/DQ-01"].observed == "1" and by_scope["laps/DQ-06"].observed == "1"
+    assert by_scope["drivers"].ok and by_scope["drivers"].observed == "0"  # sin filas: en verde
+    assert not any(c.ok for k, c in by_scope.items() if k.startswith("laps/"))
+
+
+def test_las_vueltas_limpias_de_la_escena_son_75_por_ciento(warehouse):
+    controls = collect(warehouse, manifest_for(RECORDS))
+    [share] = [c for c in controls if c.control == "vueltas_limpias_pct"]
+    assert (share.scope, share.observed, share.detail) == (
+        "session_key=1",
+        "75.0",
+        "3 de 4 vueltas de Silver",
+    )
+
+
+@pytest.mark.parametrize(
+    ("table", "rows", "failing", "observed"),
+    [
+        ("fct_pit_loss", [], "paradas_de_silver_una_vez_en_gold", "1 sin fila, 0 repetidas"),
+        (
+            "fct_pit_loss",
+            [(1, 1, 2), (1, 1, 2)],
+            "paradas_de_silver_una_vez_en_gold",
+            "0 sin fila, 1 repetidas",
+        ),
+        ("pit_loss_coverage", [], "carreras_en_la_cobertura", "1 ausentes"),
+        ("fct_clean_laps", [], "carreras_con_vueltas_limpias", "1 sin vueltas"),
+    ],
+)
+def test_una_perdida_entre_silver_y_gold_es_un_error(
+    warehouse, gold_scene, table, rows, failing, observed
+):
+    gold_scene(table, rows)
+    row = fresh_sql(warehouse)(quality.reconciliation_sql("pitwall.silver", "pitwall.gold"))[0]
+    [bad] = quality.failures(quality.silver_to_gold(row))
+    assert (bad.control, bad.observed) == (failing, observed)

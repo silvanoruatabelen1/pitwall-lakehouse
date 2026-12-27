@@ -10,6 +10,7 @@ from pitwall.gold import (
     BY_NAME,
     GOLD_DIR,
     INJECTED_FAILURE_SQL,
+    RACE_FILTER,
     TABLES,
     read_sql,
     run_all,
@@ -80,8 +81,9 @@ def test_quien_lee_sessions_sólo_toma_carreras_terminadas(table):
     sql = statement(table)
     if "pitwall.silver.sessions" not in sql:
         return
-    assert "NOT coalesce(is_cancelled, false)" in sql
-    assert "date_end <= current_timestamp()" in sql
+    # Los mismos fragmentos con los que el reporte de calidad arma las carreras que compara.
+    for fragment in RACE_FILTER:
+        assert fragment in sql, fragment
 
 
 def test_run_all_ejecuta_cada_tabla_en_orden_y_mide_el_tiempo():
