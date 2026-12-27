@@ -28,6 +28,7 @@ from databricks.sdk import WorkspaceClient
 from databricks.sdk.service.sql import StatementState
 from s3_verify import query
 
+from pitwall.bronze import ENDPOINTS
 from pitwall.gold import TABLES
 from pitwall.silver import SPECS
 
@@ -76,36 +77,81 @@ def gold_table(w, warehouse, table) -> dict:
         offset += PAGE
 
 
+def business_columns(w, warehouse, name: str) -> list[str]:
+    """Columnas de una tabla de Silver sin las de linaje y proceso (las que empiezan con `_`)."""
+    return [
+        r["column_name"]
+        for r in query(
+            w,
+            warehouse,
+            "SELECT column_name FROM pitwall.information_schema.columns "
+            f"WHERE table_schema = 'silver' AND table_name = '{name}' "
+            "AND NOT startswith(column_name, '_') ORDER BY ordinal_position",
+        )
+    ]
+
+
+def row_hash(columns: list[str]) -> str:
+    return (
+        "CAST(sum(CAST(xxhash64("
+        + ", ".join(f"`{c}`" for c in columns)
+        + ") AS DECIMAL(38, 0))) AS STRING)"
+    )
+
+
 def silver_counts(w, warehouse) -> dict[str, dict]:
     result = {}
     for spec in SPECS:
         for name in (spec.name, f"{spec.name}_quarantine"):
-            columns = [
-                r["column_name"]
-                for r in query(
-                    w,
-                    warehouse,
-                    "SELECT column_name FROM pitwall.information_schema.columns "
-                    f"WHERE table_schema = 'silver' AND table_name = '{name}' "
-                    "AND NOT startswith(column_name, '_') ORDER BY ordinal_position",
-                )
-            ]
+            columns = business_columns(w, warehouse, name)
             row = query(
                 w,
                 warehouse,
-                "SELECT count(*) AS n, CAST(sum(CAST(xxhash64("
-                + ", ".join(f"`{c}`" for c in columns)
-                + ") AS DECIMAL(38, 0))) AS STRING) AS h "
-                f"FROM pitwall.silver.{name}",
+                f"SELECT count(*) AS n, {row_hash(columns)} AS h FROM pitwall.silver.{name}",
             )[0]
             result[name] = {"rows": int(row["n"]), "hash": row["h"], "columns": len(columns)}
     return result
+
+
+def silver_sessions(w, warehouse) -> dict[str, dict[str, list]]:
+    """Por tabla de Silver con `session_key`: filas y hash de negocio de cada sesión."""
+    result = {}
+    for spec in SPECS:
+        columns = business_columns(w, warehouse, spec.name)
+        if "session_key" not in columns:
+            continue
+        rows = query(
+            w,
+            warehouse,
+            f"SELECT session_key, count(*) AS n, {row_hash(columns)} AS h "
+            f"FROM pitwall.silver.{spec.name} GROUP BY session_key",
+        )
+        result[spec.name] = {r["session_key"]: [int(r["n"]), r["h"]] for r in rows}
+    return result
+
+
+def bronze_files(w, warehouse) -> dict[str, dict[str, int]]:
+    """Por endpoint de Bronze: filas de cada archivo de origen."""
+    return {
+        endpoint: {
+            r["f"]: int(r["n"])
+            for r in query(
+                w,
+                warehouse,
+                f"SELECT _source_file AS f, count(*) AS n FROM pitwall.bronze.{endpoint} "
+                "GROUP BY _source_file",
+            )
+        }
+        for endpoint in ENDPOINTS
+    }
 
 
 def take(w, warehouse) -> dict:
     return {
         "gold": {t.name: gold_table(w, warehouse, t) for t in TABLES},
         "silver": silver_counts(w, warehouse),
+        "silver_sessions": silver_sessions(w, warehouse),
+        "bronze_files": bronze_files(w, warehouse),
     }
 
 
@@ -151,6 +197,37 @@ def compare_gold(before: dict, after: dict) -> dict:
             "outside": outside,
         }
     return report
+
+
+def compare_bronze(before: dict, after: dict) -> dict:
+    """Archivos de Bronze que aparecieron (con sus filas), desaparecieron o cambiaron de filas."""
+    report = {}
+    for endpoint, now in after.items():
+        was = before.get(endpoint, {})
+        report[endpoint] = {
+            "new": {f: n for f, n in now.items() if f not in was},
+            "gone": sorted(f for f in was if f not in now),
+            "changed": sorted(f for f, n in now.items() if f in was and was[f] != n),
+        }
+    return report
+
+
+def compare_sessions(before: dict, after: dict) -> list[dict]:
+    """Sesiones de Silver cuyas filas o hash de negocio cambiaron, aparecieron o se fueron."""
+    changes = []
+    for table, now in after.items():
+        was = before.get(table, {})
+        for key in sorted(set(now) | set(was)):
+            if was.get(key) != now.get(key):
+                changes.append(
+                    {
+                        "table": table,
+                        "session_key": key,
+                        "before": was.get(key),
+                        "after": now.get(key),
+                    }
+                )
+    return changes
 
 
 def verdict(report: dict) -> str:
@@ -207,6 +284,8 @@ def main() -> int:
             print(f"gold   {name:22} {len(t['rows']):>7} filas, {len(t['columns'])} columnas")
         for name, s in shot["silver"].items():
             print(f"silver {name:22} {s['rows']:>7} filas")
+        for endpoint, files in shot["bronze_files"].items():
+            print(f"bronze {endpoint:13} {sum(files.values()):>7} filas en {len(files)} archivos")
         return 0
 
     before = json.loads(Path(args.before).read_text(encoding="utf-8"))
@@ -225,6 +304,22 @@ def main() -> int:
             f"{'igual' if same else 'DIFIERE'}"
         )
         ok &= same
+    if "bronze_files" in before:
+        result["bronze"] = compare_bronze(before["bronze_files"], shot["bronze_files"])
+        for endpoint, r in result["bronze"].items():
+            added = sum(r["new"].values())
+            print(
+                f"bronze {endpoint:13} archivos nuevos {len(r['new'])} (+{added} filas) | "
+                f"desaparecidos {len(r['gone'])} | con otras filas {len(r['changed'])}"
+            )
+            ok &= not r["gone"] and not r["changed"]
+    if "silver_sessions" in before:
+        result["silver_sessions"] = compare_sessions(
+            before["silver_sessions"], shot["silver_sessions"]
+        )
+        print("silver: sesiones con cambios:", len(result["silver_sessions"]))
+        for c in result["silver_sessions"]:
+            print("   ", c["table"], c["session_key"], c["before"], "->", c["after"])
     print("model_params, filas previas frente a S5:", result["params_vs_s5"])
     if args.out:
         Path(args.out).write_text(json.dumps(result, indent=1), encoding="utf-8")
