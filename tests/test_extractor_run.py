@@ -74,6 +74,10 @@ def manifest(store):
     return parse_manifest(store.files[MANIFEST_PATH].decode())
 
 
+def events_in(out):
+    return [json.loads(line) for line in out.splitlines() if line.startswith("{")]
+
+
 def events(capsys, kind=None):
     parsed = [json.loads(line) for line in capsys.readouterr().out.splitlines() if line]
     return [e for e in parsed if kind is None or e["event"] == kind]
@@ -206,13 +210,26 @@ def test_un_endpoint_obligatorio_sin_resultados_falla_al_agotar_el_plazo(store, 
     code, _, _ = execute({url("laps"): [not_found()]}, store, run_id="run-3")
     laps = [e for e in manifest(store) if e.endpoint == "laps"]
     assert [e.status for e in laps] == ["EMPTY", "EMPTY", "FAILED"]
-    assert "plazo de reintento" in laps[-1].reason and code == 1
+    # FAILED por plazo agotado: queda en el manifiesto y no hace fallar la corrida (SPEC-002 §8).
+    assert "plazo de reintento" in laps[-1].reason and code == 0
+    out = capsys.readouterr().out
+    assert "::warning title=Plazo de reintento agotado::laps temporada 2024" in out
+    summary = [e for e in events_in(out) if e["event"] == "summary"][-1]  # la tercera corrida
+    assert summary["FAILED_PLAZO_AGOTADO"] == 1 and "FAILED" not in summary
 
 
-def test_un_404_de_una_sesion_vieja_en_un_obligatorio_falla_de_inmediato(store):
+def test_un_404_de_una_sesion_vieja_en_un_obligatorio_es_failed_por_plazo_y_no_corta(store):
     old = NOW - timedelta(days=30)
     code, _, _ = execute(routes([session_record(KEY, end=old)], laps=[not_found()]), store)
-    assert next(e for e in manifest(store) if e.endpoint == "laps").status == "FAILED" and code == 1
+    laps = next(e for e in manifest(store) if e.endpoint == "laps")
+    assert laps.status == "FAILED" and "plazo de reintento" in laps.reason and code == 0
+
+
+def test_un_failed_transitorio_y_uno_por_plazo_en_la_misma_corrida_siguen_cortando(store):
+    old = NOW - timedelta(days=30)
+    table = routes([session_record(KEY, end=old)], laps=[not_found()], pit=[FakeResponse(500)])
+    code, _, _ = execute(table, store)
+    assert code == 1  # el 500 es transitorio: manda la corrida a rojo y no dispara el job
 
 
 # --- fallas: la corrida continúa con los demás pares ---
@@ -476,3 +493,87 @@ def test_run_id_de_actions_o_local():
 @pytest.mark.parametrize("env", [{"GITHUB_RUN_ID": "17234567890", "GITHUB_RUN_ATTEMPT": "3"}, {}])
 def test_el_run_id_sirve_como_parte_de_un_nombre_de_archivo(env):
     assert re.fullmatch(r"[A-Za-z0-9-]+", make_run_id(env, NOW))
+
+
+# --- salidas para el workflow (SPEC-002 §3, CA-01 y CA-06) ---
+def run_outputs(table, store, **options):
+    options = {"seasons": (SEASON,), "session_keys": (KEY,)} | options
+    fake = FakeTime()
+    run = Run(
+        Options(**options), make_client(FakeSession(table, fake), fake), store, "r", lambda: NOW
+    )
+    code = run.execute()
+    return code, run.outputs()
+
+
+def test_una_carrera_nueva_cuenta_seis_archivos_de_sesion_y_no_los_catalogos(store):
+    code, outputs = run_outputs(routes(), store)
+    assert code == 0
+    assert outputs == {"session_files": len(SESSION_ENDPOINTS), "failed": 0, "failed_deadline": 0}
+
+
+def test_sin_carreras_nuevas_no_hay_archivos_de_sesion_aunque_cambie_un_catalogo(store):
+    run_outputs(routes(), store)
+    # El catálogo cambia (otra sesión) pero la carrera ya extraída no suma nada: CA-01.
+    changed = [session_record(KEY, end=END), session_record(KEY + 1, name="Qualifying", end=END)]
+    code, outputs = run_outputs(
+        {SESSIONS_URL: [ok(changed)], MEETINGS_URL: [ok([{"a": 1}])]}, store
+    )
+    assert code == 0 and outputs["session_files"] == 0
+
+
+def test_con_empty_dentro_del_plazo_y_un_archivo_nuevo_la_corrida_termina_bien_y_cuenta_el_archivo(
+    store,
+):
+    """SPEC-002 CA-06: un par EMPTY dentro de su plazo no es falla y no impide disparar el job."""
+    code, outputs = run_outputs(routes(pit=[not_found()]), store)
+    assert code == 0
+    assert outputs == {
+        "session_files": len(SESSION_ENDPOINTS) - 1,
+        "failed": 0,
+        "failed_deadline": 0,
+    }
+
+
+def test_un_failed_transitorio_se_cuenta_aparte_de_los_archivos(store):
+    code, outputs = run_outputs(routes(stints=[FakeResponse(500)]), store)
+    assert code == 1 and outputs["failed"] == 1
+    assert outputs["session_files"] == len(SESSION_ENDPOINTS) - 1
+
+
+def test_main_escribe_las_salidas_en_github_output(store, tmp_path):
+    output = tmp_path / "github_output"
+    table = routes()
+    code = main(
+        ["--seasons", "2024", "--session-keys", str(KEY)],
+        make_client(FakeSession(table)),
+        store,
+        env={"GITHUB_OUTPUT": str(output), "GITHUB_RUN_ID": "9"},
+    )
+    assert code == 0
+    assert output.read_text(encoding="utf-8").splitlines() == [
+        f"session_files={len(SESSION_ENDPOINTS)}",
+        "failed=0",
+        "failed_deadline=0",
+    ]
+
+
+def test_main_sin_github_output_no_escribe_nada(store, tmp_path):
+    main(
+        ["--seasons", "2024", "--session-keys", str(KEY), "--dry-run"],
+        make_client(FakeSession({SESSIONS_URL: [ok([session_record(KEY)])]})),
+        store,
+        env={},
+    )
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_current_seasons_toma_el_ano_en_curso():
+    options = parse_args(["--current-seasons"], now=lambda: NOW)
+    assert options.seasons == (NOW.year,)
+
+
+def test_current_seasons_no_se_combina_con_seasons_y_alguno_es_obligatorio():
+    for argv in (["--current-seasons", "--seasons", "2024"], []):
+        with pytest.raises(SystemExit):
+            parse_args(argv)

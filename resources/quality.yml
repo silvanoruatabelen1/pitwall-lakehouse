@@ -1,0 +1,9 @@
+resources:
+  schemas:
+    quality:
+      catalog_name: pitwall
+      name: quality
+      comment: Reporte de calidad de cada corrida del job (una fila por control)
+      lifecycle:
+        # El historial del reporte es lo que compara una corrida con la anterior.
+        prevent_destroy: true

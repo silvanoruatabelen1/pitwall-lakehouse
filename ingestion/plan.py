@@ -60,6 +60,17 @@ class Race:
     date_end: datetime
 
 
+def current_seasons(now: datetime) -> tuple[int, ...]:
+    """Temporadas de una corrida programada: la del año en curso y, en enero, también la anterior.
+
+    En enero puede quedar un par pendiente de diciembre (un `EMPTY` dentro de su plazo o un `FAILED`
+    transitorio); a partir de febrero la temporada anterior ya no se vuelve a mirar. Cuesta una
+    solicitud de descubrimiento más.
+    """
+    year = now.astimezone(UTC).year
+    return (year - 1, year) if now.astimezone(UTC).month == 1 else (year,)
+
+
 def parse_timestamp(text: str) -> datetime:
     """Fecha ISO 8601 a ``datetime`` con zona; sin zona se toma como UTC."""
     parsed = datetime.fromisoformat(text)

@@ -1,0 +1,99 @@
+name: deploy
+
+# Validación y despliegue del bundle (SPEC-002 §6). En cada PR del propio repositorio: `bundle
+# validate` y el plan. En `main`: el mismo plan y, sólo después de que el environment
+# `databricks-deploy` reciba la aprobación manual de su revisor, `bundle deploy`.
+on:
+  # En cada PR (no hay filtro de rutas): una validación que se saltea según qué se tocó no valida.
+  pull_request:
+  # En main sí hay filtro: un cambio de documentación no pide una aprobación de despliegue.
+  push:
+    branches: [main]
+    paths:
+      - databricks.yml
+      - resources/**
+      - pipelines/**
+      - src/**
+      - sql/**
+      - .github/workflows/deploy.yml
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    # Un PR de un fork no recibe secretos: no tiene con qué autenticarse y no se valida acá.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: databricks/setup-cli@e1dad86b08f6ea07707aea128ec4bfa76af8db55  # v1.28.0
+        with:
+          version: 1.28.0  # la misma CLI que se usa en local
+      - name: Validar y planificar
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${DATABRICKS_HOST}" ] || [ -z "${DATABRICKS_TOKEN}" ]; then
+            echo "::error::Faltan los secretos DATABRICKS_HOST o DATABRICKS_TOKEN del repositorio"
+            exit 2
+          fi
+          # El repositorio es público: el usuario del workspace (que sale en las rutas) no va al log.
+          # Si no se puede obtener, se corta antes de imprimir nada: `echo "$(falla)"` no falla.
+          user="$(databricks current-user me --output json | jq -r .userName)"
+          if [ -z "${user}" ] || [ "${user}" = "null" ]; then
+            echo "::error::No se pudo obtener el usuario del workspace para ocultarlo del log"
+            exit 1
+          fi
+          echo "::add-mask::${user}"
+          # La salida de `validate` incluye el usuario y la ruta del workspace: sólo importa el código.
+          databricks bundle validate > /dev/null
+          echo "Validation OK"
+          databricks bundle plan | tee plan.txt
+          { echo '### Plan del bundle'; echo '```'; cat plan.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          # La CI nunca borra ni recrea un recurso: eso se hace a mano y con confirmación.
+          if grep -Eq '^[[:space:]]*(delete|recreate) |[1-9][0-9]* to (delete|recreate)' plan.txt; then
+            echo "::error::El plan borra o recrea recursos: no se despliega desde CI"
+            exit 1
+          fi
+
+  deploy:
+    needs: plan
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Revisor requerido: el despliegue espera la aprobación manual y sólo corre desde `main`.
+    environment: databricks-deploy
+    # Un despliegue a la vez. No se comparte grupo con la corrida del job (`ingest.yml`): GitHub
+    # guarda una sola ejecución pendiente por grupo y descartaría la del martes. Evitar desplegar
+    # mientras el job corre queda de tu lado, y la aprobación manual lo permite.
+    concurrency:
+      group: deploy-bundle
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: databricks/setup-cli@e1dad86b08f6ea07707aea128ec4bfa76af8db55  # v1.28.0
+        with:
+          version: 1.28.0
+      - name: Desplegar
+        env:
+          DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+          DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
+        run: |
+          set -euo pipefail
+          # El repositorio es público: el usuario del workspace (que sale en las rutas) no va al log.
+          # Si no se puede obtener, se corta antes de imprimir nada: `echo "$(falla)"` no falla.
+          user="$(databricks current-user me --output json | jq -r .userName)"
+          if [ -z "${user}" ] || [ "${user}" = "null" ]; then
+            echo "::error::No se pudo obtener el usuario del workspace para ocultarlo del log"
+            exit 1
+          fi
+          echo "::add-mask::${user}"
+          databricks bundle deploy

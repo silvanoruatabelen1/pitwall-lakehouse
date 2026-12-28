@@ -5,6 +5,11 @@ resources:
       max_concurrent_runs: 1 # un solo escritor por checkpoint
       queue:
         enabled: true
+      parameters:
+        # Prueba de falla (SPEC-002 CA-03): con `gold` la tarea gold falla antes de tocar ninguna tabla.
+        # Vacío en toda corrida normal.
+        - name: inject_failure
+          default: ""
       email_notifications:
         on_failure:
           - ${workspace.current_user.userName} # se resuelve al desplegar, no queda en el repo
@@ -30,5 +35,34 @@ resources:
             pipeline_id: ${resources.pipelines.silver.id}
             full_refresh: false # las vistas materializadas se actualizan, no se recalculan a mano
           max_retries: 1 # SPEC-002 §5
-          disable_auto_optimization: true
+          # Sin `disable_auto_optimization`: la API no lo guarda en una tarea de pipeline (se leyó el
+          # job desplegado) y el plan lo mostraba como cambio pendiente en cada corrida.
           timeout_seconds: 1800
+
+        - task_key: gold
+          depends_on:
+            - task_key: silver # Gold nunca se recalcula sobre una Silver que falló (SPEC-002 §5)
+          notebook_task:
+            notebook_path: ../pipelines/gold_run.py
+            base_parameters:
+              src_path: ${workspace.file_path}/src
+              inject_failure: "{{job.parameters.inject_failure}}"
+          max_retries: 0 # un error de SQL es un error lógico: reintentar no lo arregla (SPEC-002 §5)
+          disable_auto_optimization: true # sin esto serverless reintenta por su cuenta
+          timeout_seconds: 1200
+
+        - task_key: quality
+          # Condición por defecto (todas las anteriores bien), a propósito y no ALL_DONE: si el
+          # reporte corriera tras una falla de gold y saliera bien, el job podría no quedar fallido.
+          depends_on:
+            - task_key: gold
+          notebook_task:
+            notebook_path: ../pipelines/quality_report.py
+            base_parameters:
+              src_path: ${workspace.file_path}/src
+              manifest_path: /Volumes/pitwall/raw/landing/_control/manifest.jsonl
+              report_table: pitwall.quality.run_report
+              run_id: "{{job.run_id}}"
+          max_retries: 0
+          disable_auto_optimization: true
+          timeout_seconds: 1200

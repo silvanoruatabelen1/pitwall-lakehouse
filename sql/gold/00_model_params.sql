@@ -29,6 +29,13 @@ SELECT * FROM VALUES
   -- vueltas limpias que la rodean en más de esto. Sólo marca: no cambia la cifra principal.
   ('baseline_drift_max_s', 2.0D, 's', 'supuesto',
    'Umbral de partida: 9 de 1011 paradas de la muestra principal lo superan (evidence/s5/minimo_perdida.md)'),
+  -- Temporadas de la cifra de `agg_pit_loss`. `fct_pit_loss` conserva todas; la cifra publicada es la
+  -- que se midió y verificó en S5 (2024-2025). Sumar una temporada es una decisión: cargar datos
+  -- nuevos no debe mover la cifra sin que nadie lo decida.
+  ('pit_loss_first_season', 2024.0D, 'año', 'regla',
+   'Primera temporada de la cifra de agg_pit_loss (S5 midió 2024 y 2025)'),
+  ('pit_loss_last_season', 2025.0D, 'año', 'regla',
+   'Última temporada de la cifra de agg_pit_loss (S5 midió 2024 y 2025)'),
   -- Corrección por combustible: segundos que se gana por vuelta al quemar combustible.
   -- SUPUESTO sin fuente verificada en este repositorio: ver ADR-005. Con 0 no se corrige.
   ('fuel_effect_s_per_lap', 0.0D, 's/vuelta', 'supuesto',

@@ -30,7 +30,10 @@ WITH p AS (
 races AS (
   SELECT session_key, year AS season, circuit_key, circuit_short_name
   FROM pitwall.silver.sessions
+  -- Sólo carreras que ya terminaron: OpenF1 publica el calendario del año siguiente y esas
+  -- sesiones llegan al catálogo sin vueltas ni paradas.
   WHERE session_name = 'Race' AND NOT coalesce(is_cancelled, false)
+    AND date_end <= current_timestamp()
 ),
 laps AS (
   SELECT

@@ -7,6 +7,11 @@ Bronze, y escribe un informe en Markdown. No modifica nada en Databricks.
 
     python exploration/s3_incremental_step0.py --profile pitwall --baseline-dir <copia del Paso 0> \
         --download-dir <dir vacío> --report evidence/s3/paso0_2025.md
+
+Por defecto compara 2025 con 2024. Para otra temporada (S6 carga 2026 frente a 2024 y 2025), cada
+referencia por separado:
+
+        --new-season 2026 --ref-seasons 2024 2025
 """
 
 from __future__ import annotations
@@ -25,7 +30,7 @@ from s3_verify import query
 
 from pitwall.bronze import ENDPOINTS
 
-NEW_SEASON, REF_SEASON = "2025", "2024"
+DEFAULT_NEW_SEASON, DEFAULT_REF_SEASONS = "2025", ["2024"]
 LINEAGE = {"_rescued_data", "_source_file", "_ingested_at", "_file_modified_at", "season"}
 NAME = re.compile(r"^part-(?P<run>.+)\.json\.gz$")
 
@@ -66,7 +71,7 @@ def non_null(cell: dict) -> set[str]:
 
 
 def problems_for(cell: dict, spark_type: str) -> list[str]:
-    """Qué valores de 2025 no entrarían en una columna de Bronze de ese tipo (irían a rescue)."""
+    """Qué valores nuevos no entrarían en una columna de Bronze de ese tipo (irían a rescue)."""
     kind = spark_type.lower()
     types = non_null(cell)
     if kind in ("bigint", "int", "smallint", "tinyint"):
@@ -115,7 +120,10 @@ def main() -> None:
     parser.add_argument("--baseline-dir", type=Path, required=True)
     parser.add_argument("--download-dir", type=Path, required=True)
     parser.add_argument("--report", type=Path, required=True)
+    parser.add_argument("--new-season", default=DEFAULT_NEW_SEASON)
+    parser.add_argument("--ref-seasons", nargs="+", default=DEFAULT_REF_SEASONS)
     args = parser.parse_args()
+    new_season, ref_seasons = args.new_season, tuple(args.ref_seasons)
 
     w = WorkspaceClient(profile=args.profile)
     base = {
@@ -148,7 +156,7 @@ def main() -> None:
         if e["status"] != "SUCCEEDED"
     ]
 
-    # --- archivos de 2024: mismo tamaño que en la copia de referencia -----------------------
+    # --- archivos de la copia de referencia: mismo tamaño que ahora --------------------------
     changed = [
         p for p, local in base.items() if p != MANIFEST and sizes.get(p) != local.stat().st_size
     ]
@@ -189,51 +197,58 @@ def main() -> None:
     seasons = sorted({e["season"] for e in entries})
     if any(n != 6 for n in partitions.values()):
         problems.append("hay sesiones sin los seis endpoints")
-    sessions_2025 = {
+    sessions_new = {
         r["session_key"]
         for p, local in local_new.items()
         if "endpoint=sessions" in p
         for r in read_records(local)
         if r.get("session_name") == "Race"
     }
-    missing_races = sorted(keys - sessions_2025)
+    missing_races = sorted(keys - sessions_new)
     if missing_races:
-        problems.append(f"sesiones fuera del catálogo sessions de 2025: {missing_races}")
+        problems.append(f"sesiones fuera del catálogo sessions de {new_season}: {missing_races}")
 
-    # --- tipos: 2025 frente a 2024 y frente a Bronze ----------------------------------------
+    # --- tipos: la temporada nueva frente a cada referencia y frente a Bronze ----------------
     new_profile = profile({p: local_new[p] for p in new_paths})
-    ref_files = {
-        p: local for p, local in base.items() if p != MANIFEST and f"/season={REF_SEASON}/" in p
+    ref_profiles = {
+        season: profile(
+            {p: local for p, local in base.items() if p != MANIFEST and f"/season={season}/" in p}
+        )
+        for season in ref_seasons
     }
-    ref_profile = profile(ref_files)
     warehouse = next(iter(w.warehouses.list())).id
     schemas = {n: bronze_schema(w, warehouse, n) for n in ENDPOINTS}
 
-    new_fields: list[str] = []
-    gone_fields: list[str] = []
-    type_changes: list[str] = []
+    # Una lista por temporada de referencia: un cambio que ya había entre 2024 y 2025 no se
+    # confunde con uno de la temporada nueva.
+    new_fields: dict[str, list[str]] = {s: [] for s in ref_seasons}
+    gone_fields: dict[str, list[str]] = {s: [] for s in ref_seasons}
+    type_changes: dict[str, list[str]] = {s: [] for s in ref_seasons}
     rescued: list[str] = []
     mixed: list[str] = []
     for endpoint in sorted(ENDPOINTS):
-        now, before, schema = new_profile[endpoint], ref_profile[endpoint], schemas[endpoint]
-        for name in sorted(now.keys() | before.keys()):
-            if name not in before:
-                new_fields.append(f"{endpoint}.{name}: {sorted(non_null(now[name]))}")
-            elif name not in now:
-                gone_fields.append(f"{endpoint}.{name}: {sorted(non_null(before[name]))}")
-            elif non_null(now[name]) != non_null(before[name]):
-                type_changes.append(
-                    f"{endpoint}.{name}: 2024 {sorted(non_null(before[name]))} -> "
-                    f"2025 {sorted(non_null(now[name]))}"
-                )
-            if name in now and len(non_null(now[name])) > 1:
+        now, schema = new_profile[endpoint], schemas[endpoint]
+        for season, ref_profile in ref_profiles.items():
+            before = ref_profile[endpoint]
+            for name in sorted(now.keys() | before.keys()):
+                if name not in before:
+                    new_fields[season].append(f"{endpoint}.{name}: {sorted(non_null(now[name]))}")
+                elif name not in now:
+                    gone_fields[season].append(
+                        f"{endpoint}.{name}: {sorted(non_null(before[name]))}"
+                    )
+                elif non_null(now[name]) != non_null(before[name]):
+                    type_changes[season].append(
+                        f"{endpoint}.{name}: {season} {sorted(non_null(before[name]))} -> "
+                        f"{new_season} {sorted(non_null(now[name]))}"
+                    )
+        for name in sorted(now):
+            if len(non_null(now[name])) > 1:
                 mixed.append(f"{endpoint}.{name}: {sorted(non_null(now[name]))}")
-            if name in now and name in schema and name not in LINEAGE:
+            if name in schema and name not in LINEAGE:
                 rescued += [
                     f"{endpoint}.{name}: {p}" for p in problems_for(now[name], schema[name])
                 ]
-            if name in now and name not in schema:
-                pass  # ya figura en new_fields o falta en Bronze: lo informa 'bronze_missing'
     bronze_missing = [
         f"{endpoint}.{name}: {sorted(non_null(new_profile[endpoint][name]))}"
         for endpoint in sorted(ENDPOINTS)
@@ -272,8 +287,8 @@ def main() -> None:
         f"- Corridas de las líneas nuevas: {sorted(runs)}; temporadas: {seasons}.",
         f"- Estados de las líneas nuevas: {dict(Counter(e['status'] for e in entries))}.",
         f"- Pares FAILED o EMPTY: {pending or 'ninguno'}.",
-        f"- Archivos nuevos en el volumen: {len(new_paths)}; los {len(base) - 1} de 2024 conservan "
-        f"su tamaño: {'sí' if not changed else '**NO**'}.",
+        f"- Archivos nuevos en el volumen: {len(new_paths)}; los {len(base) - 1} de la copia "
+        f"conservan su tamaño: {'sí' if not changed else '**NO**'}.",
         f"- Nombre de los archivos nuevos: `part-<run_id>.json.gz` con el run_id de su línea: "
         f"{'sí' if not any('nombre' in p for p in problems) else '**NO**'}.",
         f"- Sesiones por endpoint: {len(keys)} sesiones, cada una con "
@@ -288,26 +303,33 @@ def main() -> None:
         *[f"| {n} | {files_n[n]} | {rows[n]} |" for n in sorted(rows)],
         f"| **Total** | {sum(files_n.values())} | {sum(rows.values())} |",
         "",
-        f"## Tipos JSON de {NEW_SEASON} frente a {REF_SEASON} y a las tablas de Bronze",
+        f"## Tipos JSON de {new_season} frente a {' y '.join(ref_seasons)} y a Bronze",
         "",
-        f"- Campos nuevos en {NEW_SEASON} (no estaban en {REF_SEASON}):",
-        *bullets(new_fields),
-        f"- Campos de {REF_SEASON} que desaparecen en {NEW_SEASON}:",
-        *bullets(gone_fields),
-        "- Campos cuyo tipo JSON cambió:",
-        *bullets(type_changes),
-        f"- Campos con tipos mezclados dentro de {NEW_SEASON}:",
+        *[
+            line
+            for season in ref_seasons
+            for line in (
+                f"- Campos nuevos en {new_season} (no estaban en {season}):",
+                *bullets(new_fields[season]),
+                f"- Campos de {season} que desaparecen en {new_season}:",
+                *bullets(gone_fields[season]),
+                f"- Campos cuyo tipo JSON cambió de {season} a {new_season}:",
+                *bullets(type_changes[season]),
+            )
+        ],
+        f"- Campos con tipos mezclados dentro de {new_season}:",
         *bullets(mixed),
         "",
         "### Efecto esperado en la carga",
         "",
-        "- Columnas de 2025 que no existen en la tabla de Bronze (evolución de esquema: el stream "
-        "falla una vez con UNKNOWN_FIELD_EXCEPTION, actualiza el esquema y el reintento carga):",
+        f"- Columnas de {new_season} que no existen en la tabla de Bronze (evolución de esquema: "
+        "el stream falla una vez con UNKNOWN_FIELD_EXCEPTION, actualiza el esquema y el "
+        "reintento carga):",
         *bullets(bronze_missing),
-        "- Valores de 2025 que no entran en el tipo actual de la columna "
+        f"- Valores de {new_season} que no entran en el tipo actual de la columna "
         "(irían a `_rescued_data`):",
         *bullets(rescued),
-        "- Columnas de Bronze sin ningún valor en 2025 (quedan nulas):",
+        f"- Columnas de Bronze sin ningún valor en {new_season} (quedan nulas):",
         *bullets(bronze_unused),
         "",
         "Datos de [OpenF1](https://openf1.org/), licencia CC BY-NC-SA 4.0.",

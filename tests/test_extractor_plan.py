@@ -2,7 +2,7 @@
 
 import gzip
 import json
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from conftest import NOW, session_record
@@ -23,6 +23,7 @@ from ingestion.plan import (
     LANDING_ROOT,
     MAX_EMPTY_RUNS,
     Pair,
+    current_seasons,
     discover_races,
     is_pending,
     outcome_for_empty,
@@ -242,3 +243,18 @@ def test_retry_exhausted_por_corridas_o_por_dias():
     assert not retry_exhausted(None, 2, NOW + timedelta(days=999))
     assert retry_exhausted(END, 1, END + timedelta(days=7))
     assert not retry_exhausted(END, 1, END + timedelta(days=7) - timedelta(seconds=1))
+
+
+@pytest.mark.parametrize(
+    ("now", "expected"),
+    [
+        (datetime(2026, 12, 29, 12, 7, tzinfo=UTC), (2026,)),
+        (datetime(2027, 1, 5, 12, 7, tzinfo=UTC), (2026, 2027)),
+        (datetime(2027, 1, 31, 23, 59, tzinfo=UTC), (2026, 2027)),
+        (datetime(2027, 2, 2, 12, 7, tzinfo=UTC), (2027,)),
+        # 31/12 a las 22:00 en Buenos Aires ya es 1/1 en UTC: manda la fecha UTC del cron.
+        (datetime(2026, 12, 31, 22, 0, tzinfo=timezone(timedelta(hours=-3))), (2026, 2027)),
+    ],
+)
+def test_current_seasons_suma_la_anterior_sólo_en_enero(now, expected):
+    assert current_seasons(now) == expected

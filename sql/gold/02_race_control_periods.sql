@@ -21,7 +21,10 @@ CREATE OR REPLACE TABLE pitwall.gold.race_control_periods AS
 WITH races AS (
   SELECT session_key, date_end
   FROM pitwall.silver.sessions
+  -- Sólo carreras que ya terminaron: OpenF1 publica el calendario del año siguiente y esas
+  -- sesiones llegan al catálogo sin vueltas ni paradas.
   WHERE session_name = 'Race' AND NOT coalesce(is_cancelled, false)
+    AND date_end <= current_timestamp()
 ),
 classified AS (
   SELECT
