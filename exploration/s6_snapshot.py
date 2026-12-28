@@ -10,8 +10,13 @@
   de `evidence/s5/verificacion.json`; las demás son las filas nuevas.
 - Silver: conteo y hash de negocio por tabla.
 
+Con `--new-season AÑO` la comparación acepta que se haya sumado esa temporada: lo que ya estaba
+tiene que quedar igual y lo nuevo tiene que ser de ese año (ver `growth_verdict`).
+
     python exploration/s6_snapshot.py save --profile pitwall --out RUTA/antes.json
     python exploration/s6_snapshot.py compare --profile pitwall --before RUTA/antes.json
+    python exploration/s6_snapshot.py compare --profile pitwall --before RUTA/antes.json \
+        --new-season 2026
 
 Corre contra el warehouse (sólo lectura). La foto tiene datos: no va al repositorio.
 """
@@ -22,6 +27,7 @@ import argparse
 import json
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 from databricks.sdk import WorkspaceClient
@@ -38,6 +44,11 @@ TOLERANCE = 1e-6
 DECIMAL_TYPES = {"DOUBLE", "FLOAT", "DECIMAL"}
 # Las filas que S6 suma a model_params respecto de S5 (SPEC-003 §4).
 NEW_PARAMS = ("pit_loss_first_season", "pit_loss_last_season")
+# Al sumar una temporada estas tablas no pueden cambiar en nada: `agg_pit_loss` se limita a las
+# temporadas de `model_params` (SPEC-003 §4).
+GOLD_FIXED = ("model_params", "agg_pit_loss")
+# En un circuito que ya estaba, `dim_circuit` sólo cambia estos contadores al sumar una carrera.
+CIRCUIT_COUNTERS = ("races", "seasons", "last_season")
 
 
 def fetch(w: WorkspaceClient, warehouse: str, sql: str) -> tuple[list[tuple[str, str]], list[list]]:
@@ -242,6 +253,149 @@ def verdict(report: dict) -> str:
     return "por tolerancia" if any(c["tolerance"] for c in cols) else "idéntica"
 
 
+def new_rows_by_season(
+    before: dict, after: dict, session_year: dict[str, str]
+) -> dict[str, int] | None:
+    """Filas que aparecieron en una tabla de Gold, contadas por temporada (por `season` o por la
+    sesión de cada fila). `None` si la tabla no tiene ni `season` ni `session_key`."""
+    names = [n for n, _ in after["columns"]]
+    if "season" in names:
+        at = names.index("season")
+
+        def season_of(row: list) -> str:
+            return str(row[at])
+    elif "session_key" in names:
+        at = names.index("session_key")
+
+        def season_of(row: list) -> str:
+            return session_year.get(str(row[at]), "?")
+    else:
+        return None
+    key_at = [names.index(k) for k in after["keys"]]
+    old = {tuple(row[i] for i in key_at) for row in before["rows"]}
+    return dict(
+        Counter(season_of(r) for r in after["rows"] if tuple(r[i] for i in key_at) not in old)
+    )
+
+
+def growth_verdict(
+    name: str, report: dict, grown: dict[str, int] | None, season: str
+) -> tuple[bool, str]:
+    """¿Se sumó `season` sin tocar lo anterior? Devuelve (cumple, texto).
+
+    - `GOLD_FIXED`: idéntica, sin una fila más.
+    - `dim_circuit`: pueden aparecer circuitos y en los que estaban sólo cambian `CIRCUIT_COUNTERS`.
+    - el resto: las filas previas idénticas y las nuevas, todas de `season`.
+    """
+    changed = {c: v["outside"] for c, v in report["columns"].items() if v["outside"]}
+    if not report["same_columns"]:
+        return False, "cambiaron las columnas"
+    if report["only_before"]:
+        return False, f"desaparecen {report['only_before']} filas previas"
+    added = report["only_after"]
+    if name in GOLD_FIXED:
+        ok = not added and not changed
+        return ok, "idéntica" if ok else f"cambia: +{added} filas, celdas distintas {changed}"
+    if name == "dim_circuit":
+        unexpected = {c: n for c, n in changed.items() if c not in CIRCUIT_COUNTERS}
+        text = f"+{added} circuitos; en los previos cambian {changed or 'nada'}"
+        return not unexpected, text + (f" | NO ESPERADO: {unexpected}" if unexpected else "")
+    if grown is None:
+        return False, "no se puede atribuir cada fila nueva a una temporada"
+    foreign = {s: n for s, n in grown.items() if s != season}
+    ok = not changed and not foreign
+    text = f"+{added} filas de {sorted(grown) or 'ninguna temporada'}"
+    text += " | filas previas idénticas" if not changed else f" | CAMBIAN las previas: {changed}"
+    if foreign:
+        text += f" | FILAS DE OTRA TEMPORADA: {foreign}"
+    if not added:
+        text += " | SIN CRECIMIENTO"
+    return ok, text
+
+
+def compare_growth(
+    w, warehouse: str, before: dict, shot: dict, season: str, out: str | None
+) -> int:
+    """Compara la foto de ahora con la previa aceptando que se sumó `season` (Gold, Silver y
+    Bronze). Devuelve 0 si lo previo quedó igual y lo nuevo es sólo de esa temporada."""
+    year = int(season)  # va dentro de una consulta: tiene que ser un entero
+    session_year = {
+        str(r["session_key"]): str(r["year"])
+        for r in query(w, warehouse, "SELECT session_key, year FROM pitwall.silver.sessions")
+    }
+    result: dict = {"gold": {}, "silver": {}}
+    ok = True
+    for name, table in shot["gold"].items():
+        report = compare_gold(before["gold"][name], table)
+        grown = new_rows_by_season(before["gold"][name], table, session_year)
+        good, text = growth_verdict(name, report, grown, season)
+        result["gold"][name] = {**report, "new_rows_by_season": grown, "ok": good}
+        print(f"gold   {name:22} {'OK' if good else 'FALLA':5} {text}")
+        ok &= good
+
+    for name, now in shot["silver"].items():
+        was = before["silver"][name]
+        result["silver"][name] = {"before": was["rows"], "after": now["rows"]}
+        print(
+            f"silver {name:22} {was['rows']:>6} -> {now['rows']:>6} ({now['rows'] - was['rows']:+})"
+        )
+        if name.endswith("_quarantine") and now["rows"]:
+            print(f"       ATENCIÓN: {name} tiene {now['rows']} filas en cuarentena")
+    # `meetings` no tiene `session_key`: la suma de hashes por fila permite mirar sólo lo anterior.
+    columns = business_columns(w, warehouse, "meetings")
+    old = query(
+        w,
+        warehouse,
+        f"SELECT count(*) AS n, {row_hash(columns)} AS h FROM pitwall.silver.meetings "
+        f"WHERE year < {year}",
+    )[0]
+    was = before["silver"]["meetings"]
+    same = (int(old["n"]), old["h"]) == (was["rows"], was["hash"])
+    result["silver"]["meetings_previas"] = {"rows": int(old["n"]), "igual_a_antes": same}
+    print(
+        f"silver meetings de años anteriores a {year}: {int(old['n'])} filas, "
+        f"{'iguales' if same else 'DIFIEREN'} a las de antes"
+    )
+    ok &= same
+
+    changes = compare_sessions(before["silver_sessions"], shot["silver_sessions"])
+    appeared = [c for c in changes if c["before"] is None]
+    touched = [c for c in changes if c["before"] is not None]  # cambiaron o desaparecieron
+    foreign = [c for c in appeared if session_year.get(str(c["session_key"])) != season]
+    per_table = dict(Counter(c["table"] for c in appeared))
+    print(f"silver: sesiones nuevas por tabla {per_table}")
+    print(
+        f"silver: sesiones previas con cambios {len(touched)}; nuevas de otra temporada "
+        f"{len(foreign)}"
+    )
+    for c in (touched + foreign)[:10]:
+        print("   ", c["table"], c["session_key"], c["before"], "->", c["after"])
+    result["silver_sessions"] = {
+        "new_by_table": per_table,
+        "previous_touched": len(touched),
+        "other_season": len(foreign),
+    }
+    ok &= not touched and not foreign
+
+    result["bronze"] = compare_bronze(before["bronze_files"], shot["bronze_files"])
+    for endpoint, r in result["bronze"].items():
+        elsewhere = [f for f in r["new"] if f"season={season}/" not in f]
+        print(
+            f"bronze {endpoint:13} archivos nuevos {len(r['new'])} (+{sum(r['new'].values())} "
+            f"filas) | fuera de {season}: {len(elsewhere)} | desaparecidos {len(r['gone'])} | "
+            f"con otras filas {len(r['changed'])}"
+        )
+        ok &= not elsewhere and not r["gone"] and not r["changed"]
+
+    result["params_vs_s5"] = params_against_s5(w, warehouse)
+    print("model_params, filas previas frente a S5:", result["params_vs_s5"])
+    ok &= result["params_vs_s5"]["same_as_s5"]
+    print("RESULTADO:", "lo previo quedó igual y lo nuevo es sólo de " + season if ok else "FALLA")
+    if out:
+        Path(out).write_text(json.dumps(result, indent=1), encoding="utf-8")
+    return 0 if ok else 1
+
+
 def params_against_s5(w, warehouse) -> dict:
     s5 = json.loads((ROOT / "evidence/s5/verificacion.json").read_text(encoding="utf-8"))
     ref = s5["recompute"]["second"]["model_params"]
@@ -271,6 +425,9 @@ def main() -> int:
     cmp_ = sub.add_parser("compare")
     cmp_.add_argument("--before", required=True)
     cmp_.add_argument("--out", help="JSON con el resultado de la comparación")
+    cmp_.add_argument(
+        "--new-season", help="acepta que se haya sumado esa temporada (por ejemplo 2026)"
+    )
     for p in (save, cmp_):
         p.add_argument("--profile", required=True)
     args = parser.parse_args()
@@ -289,6 +446,8 @@ def main() -> int:
         return 0
 
     before = json.loads(Path(args.before).read_text(encoding="utf-8"))
+    if args.new_season:
+        return compare_growth(w, warehouse, before, shot, args.new_season, args.out)
     result = {"gold": {}, "silver": {}, "params_vs_s5": params_against_s5(w, warehouse)}
     ok = True
     for name, table in shot["gold"].items():
