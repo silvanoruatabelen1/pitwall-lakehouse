@@ -1,8 +1,8 @@
-# Prueba G: cron programado y corrida sin trabajo (2026-12-29)
+# Prueba G: cron programado y corridas manuales sin trabajo (2026-12-29)
 
-Resultado en una línea: el cron del martes **no disparó** (queda sin verificar) y una corrida
-manual desde `main`, real y sin trabajo, se comportó como la spec pide, pero con `seasons=2024` y
-no con el campo vacío.
+Resultado en una línea: el cron del martes **no disparó** y sigue sin verificar; cuatro corridas
+manuales reales desde `main` terminaron en verde sin extraer nada y con el job salteado, y la última
+(#16) ejerció por fin la rama de `seasons` vacío (`--current-seasons`, temporada 2026).
 
 ## El cron del martes 12:07 UTC
 
@@ -24,29 +24,47 @@ Lo que se comprobó para descartar una configuración equivocada:
 GitHub documenta que las programadas pueden demorarse o descartarse con carga alta, sobre todo cerca
 de la hora en punto. Con estos datos no se distingue una demora larga de una corrida descartada.
 
-## Corrida manual desde `main` (`ingest` #12, ~12:58 UTC)
+## Corridas manuales desde `main`
 
-Disparada a mano desde `main`, sin `dry_run`, `force` ni `run_databricks`. **El campo `seasons`
-quedó con su valor por defecto (2024), no vacío**: el log del paso «Extraer» muestra
-`catalog_unchanged` de `sessions` para la temporada 2024 y 145 pares omitidos por ya extraídos
-(con `--current-seasons` serían los de 2026: 139 omitidos en el dry-run local).
+Todas sin `dry_run` (el log dice `"dry_run": false`), `force` ni `run_databricks`, y con 1 solicitud
+a la API (el catálogo `sessions`, sin cambios):
 
-| Qué | Resultado |
-|---|---|
-| `extract` | `success`, 11 s. Log: `dry_run: false`, 1 solicitud (el catálogo, sin cambios), 145 omitidos. El resumen del paso «Decisión sobre el job» dice «Sin archivos de sesión nuevos: no se dispara el job (SPEC-002 CA-01)», un mensaje que sólo sale fuera de `dry_run`. |
-| `run-job` | `skipped` |
-| `token` | `success`, 12 s, paso «Vencimiento del token» incluido |
-| Manifiesto del volumen | Idéntico byte a byte al de antes (440 líneas, mismo sha256): no se extrajo ninguna sesión. |
-| Databricks | La última corrida de `pitwall_job` sigue siendo la de la carga de 2026 (28/12, 12:40 UTC): ninguna posterior. |
+| Corrida | Commit | Temporada en el log | Pares omitidos | `run-job` | `token` |
+|---|---|---|---|---|---|
+| #12 (12:57 UTC) | `f4b91ee` | 2024 | 145 | `skipped` | `success` |
+| #14 (13:29) | `d7555fb` | 2024 | 145 | `skipped` | `success` |
+| #15 (13:40) | `d7555fb` | 2024 | 145 | `skipped` | `success` |
+| #16 (14:05) | `f3dc278` | **2026** | 139 | `skipped` | `success` |
+
+La #13 (13:28) se canceló a mano tras 5 minutos en cola sin conseguir runner: 0 pasos ejecutados,
+no subió nada. La #14 esperó en el grupo de concurrencia `ingest` a que la #13 liberara el lugar.
+
+En las tres que se miraron en la página de la corrida (#12, #14 y #16), el resumen del paso
+«Decisión sobre el job» dice «Sin archivos de sesión nuevos: no se dispara el job (SPEC-002 CA-01)»,
+un mensaje que sólo sale fuera de `dry_run`.
+
+Después de las corridas, el manifiesto del volumen es **idéntico byte a byte** al de antes (440
+líneas, mismo sha256; comparado tras la #12, tras la #14 y tras la #15 y la #16): no se extrajo
+ninguna sesión. La última corrida de `pitwall_job` sigue siendo la de la carga de 2026 (28/12,
+12:40 UTC): ninguna de estas la disparó.
+
+## Por qué las tres primeras usaron 2024
+
+`seasons` tenía `default: "2024"`. Las corridas #12, #14 y #15 usaron 2024, y en la #14 quien la lanzó
+dejó el campo vacío; de las otras no se registró qué se escribió. Un commit posterior a esas corridas
+(`f3dc278`, en `main`) cambió el `default` a vacío, y la #16 usó el año en curso.
+
+Es coherente con que GitHub reemplace un campo en blanco por el `default` en `workflow_dispatch`,
+pero no lo demuestra: no encontré documentación oficial que diga qué envía un campo vacío. Lo que sí
+se descartó es un error del script: la lógica del paso «Extraer», reproducida en local, convierte un
+valor vacío (o un espacio) en `--current-seasons`.
 
 ## Qué prueba y qué no
 
-- **Prueba** que una corrida real de Actions sin archivos de sesión nuevos termina en verde, no
-  dispara el job y pasa el control del token (la rama de SPEC-002 CA-01 que faltaba ver, además del
-  salto por `dry_run` de una corrida anterior).
-- **No prueba el disparador programado**: la corrida fue manual. Ese disparador sólo se verifica
-  cuando GitHub lo dispare; el próximo horario es el martes 05/01/2027 12:07 UTC.
-- **No prueba la rama de `seasons` vacío (`--current-seasons`) en Actions**, porque el campo no
-  estaba vacío. Esa rama sí se probó en local con `--dry-run` contra la API real (1 solicitud,
-  catálogo sin cambios, 139 omitidos, código de salida 0) y por tests con mocks.
-  Falta una corrida de Actions con `seasons` vacío.
+- **Prueba**, en Actions y fuera de `dry_run`, que una corrida sin archivos de sesión nuevos termina
+  en verde, no dispara el job y pasa el control del token (SPEC-002 CA-01), tanto con una temporada
+  explícita (#12, #14, #15) como con `--current-seasons` (#16).
+- **No prueba el disparador programado**: todas las corridas fueron manuales. El próximo horario es
+  el martes 05/01/2027 12:07 UTC.
+- En una corrida programada no hay `inputs`; que `inputs.seasons` quede vacío y dé
+  `--current-seasons` es lo que el workflow espera, pero no se vio todavía en una corrida programada.
