@@ -1,18 +1,17 @@
-# Prueba G: primer cron programado (2026-12-29): sin resultado
+# Prueba G: cron programado y corrida sin trabajo (2026-12-29)
 
-## Qué se esperaba
+Resultado en una línea: el cron del martes **no disparó** (queda sin verificar) y una corrida
+manual desde `main`, real y sin trabajo, se comportó como la spec pide, pero con `seasons=2024` y
+no con el campo vacío.
 
-La corrida programada del martes 12:07 UTC, desde `main`, con `--current-seasons` (2026) y sin
-sesiones nuevas desde la carga de la prueba F: `extract` en `success` sin archivos de sesión,
-`run-job` salteado, `token` en `success`, manifiesto sin cambios y ninguna corrida nueva de
-`pitwall_job`.
+## El cron del martes 12:07 UTC
 
-## Qué pasó
+Se esperaba la corrida programada, desde `main`, con `--current-seasons` (2026) y sin sesiones
+nuevas desde la carga de la prueba F.
 
-**El cron no disparó en los primeros 45 minutos.** A las 12:50 UTC (43 minutos después de la hora)
-la API pública de GitHub no listaba ninguna corrida con evento `schedule`; la última corrida de
-cualquier workflow era el `ci` del push de `s6-cierre` de las 11:52 UTC. Un vigía miró durante
-tres ventanas de 30 minutos y no vio nada.
+**No disparó.** A las ~13:00 UTC, casi 53 minutos después de la hora, la API pública de GitHub no
+listaba ninguna corrida con evento `schedule` (ni en `ingest` ni en otro workflow). Un vigía miró
+durante tres ventanas de 30 minutos y no vio nada.
 
 Lo que se comprobó para descartar una configuración equivocada:
 
@@ -25,21 +24,29 @@ Lo que se comprobó para descartar una configuración equivocada:
 GitHub documenta que las programadas pueden demorarse o descartarse con carga alta, sobre todo cerca
 de la hora en punto. Con estos datos no se distingue una demora larga de una corrida descartada.
 
-## Qué sí se vio antes, sin ser esta prueba
+## Corrida manual desde `main` (`ingest` #12, ~12:58 UTC)
 
-- `python -m ingestion.run --current-seasons --dry-run` en local, contra la API real: 1 solicitud
-  (el catálogo, sin cambios), 0 pares planificados, 139 omitidos por estar ya extraídos, código de
-  salida 0. Es lo que debería hacer la corrida programada: sin archivos de sesión nuevos.
-- En la última corrida de `ingest` en `dry_run` de la rama (la que precede a la prueba D),
-  `extract` y `token` quedaron en `success` y `run-job` en `skipped`. **No se vio** todavía el salto
-  de `run-job` por `session_files` igual a 0 en una corrida sin `dry_run`: esa rama de la condición
-  no corrió contra Actions.
+Disparada a mano desde `main`, sin `dry_run`, `force` ni `run_databricks`. **El campo `seasons`
+quedó con su valor por defecto (2024), no vacío**: el log del paso «Extraer» muestra
+`catalog_unchanged` de `sessions` para la temporada 2024 y 145 pares omitidos por ya extraídos
+(con `--current-seasons` serían los de 2026: 139 omitidos en el dry-run local).
 
-## Qué queda sin verificar
+| Qué | Resultado |
+|---|---|
+| `extract` | `success`, 11 s. Log: `dry_run: false`, 1 solicitud (el catálogo, sin cambios), 145 omitidos. El resumen del paso «Decisión sobre el job» dice «Sin archivos de sesión nuevos: no se dispara el job (SPEC-002 CA-01)», un mensaje que sólo sale fuera de `dry_run`. |
+| `run-job` | `skipped` |
+| `token` | `success`, 12 s, paso «Vencimiento del token» incluido |
+| Manifiesto del volumen | Idéntico byte a byte al de antes (440 líneas, mismo sha256): no se extrajo ninguna sesión. |
+| Databricks | La última corrida de `pitwall_job` sigue siendo la de la carga de 2026 (28/12, 12:40 UTC): ninguna posterior. |
 
-1. Que GitHub dispare el cron. Sólo se verifica cuando dispare: el próximo horario es el martes
-   05/01/2027 12:07 UTC.
-2. La condición de `run-job` con 0 archivos de sesión nuevos y sin `dry_run`. Se puede comprobar
-   antes con un `workflow_dispatch` desde `main` con `seasons` vacío y sin `dry_run`, `force` ni
-   `run_databricks`: ejercita la misma ruta (`--current-seasons`, sin trabajo, job salteado) pero
-   **no** el disparador programado.
+## Qué prueba y qué no
+
+- **Prueba** que una corrida real de Actions sin archivos de sesión nuevos termina en verde, no
+  dispara el job y pasa el control del token (la rama de SPEC-002 CA-01 que faltaba ver, además del
+  salto por `dry_run` de una corrida anterior).
+- **No prueba el disparador programado**: la corrida fue manual. Ese disparador sólo se verifica
+  cuando GitHub lo dispare; el próximo horario es el martes 05/01/2027 12:07 UTC.
+- **No prueba la rama de `seasons` vacío (`--current-seasons`) en Actions**, porque el campo no
+  estaba vacío. Esa rama sí se probó en local con `--dry-run` contra la API real (1 solicitud,
+  catálogo sin cambios, 139 omitidos, código de salida 0) y por tests con mocks.
+  Falta una corrida de Actions con `seasons` vacío.
