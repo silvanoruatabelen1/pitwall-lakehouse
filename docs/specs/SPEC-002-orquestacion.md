@@ -10,9 +10,9 @@ Coordinar extracción, carga Bronze, pipeline Silver y construcción de Gold, co
 **No hace:** lógica de extracción o transformación (SPEC-001 y SPEC-003).
 
 ## 3. Disparo y parámetros
-- **Programado:** workflow de GitHub Actions semanal, martes 12:00 UTC (una carrera de domingo queda a unas 45 h de su fin; ver el margen de 24 h en la sección 8). Diseñado, sin implementar: `ingest.yml` sólo tiene `workflow_dispatch`.
-- **Manual:** `workflow_dispatch` con inputs `seasons`, `endpoints`, `force`, `run_databricks`.
-- Si la extracción terminó sin pares `FAILED` por falla transitoria y subió al menos un archivo nuevo (o `force`), el workflow ejecuta `databricks bundle run pitwall_job`.
+- **Programado:** workflow de GitHub Actions semanal, martes 12:07 UTC (una carrera de domingo queda a unas 45 h de su fin; ver el margen de 24 h en la sección 8; el minuto 7 evita la hora en punto, de carga alta en GitHub). Pide `--current-seasons`: el año en curso y, en enero, también el anterior. GitHub corre las programadas sólo desde la rama por defecto, puede demorarlas o descartarlas con carga alta y, en un repositorio público, las desactiva a los 60 días sin actividad.
+- **Manual:** `workflow_dispatch` con inputs `seasons` (vacío: el año en curso), `session_keys`, `endpoints`, `dry_run`, `force` y `run_databricks`.
+- El workflow ejecuta `databricks bundle run pitwall_job` si no es `dry_run` y la extracción terminó sin pares `FAILED` transitorios y subió al menos un archivo de **sesión** nuevo (los catálogos `sessions` y `meetings` no cuentan). Un `force` que reextrae una sesión sube archivos nuevos y por eso también lo dispara. `run_databricks` lo fuerza aunque la extracción haya fallado o no haya archivos nuevos, para reintentar cuando el job falló la semana anterior.
 - Un par en estado `EMPTY` (404 de SPEC-001) dentro de su plazo de reintento no es una falla: no hace terminar la corrida con error ni impide disparar el Job. Aparece en el resumen del log como pendiente.
 
 ## 4. Flujo
@@ -43,19 +43,20 @@ sequenceDiagram
     J->>G: Tarea reporte de calidad
   end
   J--)GH: Estado final
-  Note over GH,J: Ante falla: correo de GitHub Actions y notificación por correo del Job
+  Note over GH,J: Ante falla del Job: correo del Job (probado en la prueba B de S6). El correo de GitHub Actions ante una falla del workflow es el aviso estándar de GitHub y no se probó
 ```
 
 ## 5. Política de reintentos y fallas
 | Paso | Error | Reintento | Si se agota |
 |---|---|---|---|
 | Extracción (por par) | 429 / 5xx / timeout | Backoff interno (SPEC-001) | Par `FAILED`; la corrida termina con error y no dispara el Job |
-| Extracción (por par) | 404 (`EMPTY`) | No se reintenta en la corrida; vuelve a pendiente en las corridas siguientes dentro del plazo de SPEC-001 | Dentro del plazo: no es falla y no bloquea el Job. Agotado el plazo en un endpoint obligatorio o en `sessions`: `FAILED` (ver la pregunta de la sección 8 sobre su efecto en el Job) |
+| Extracción (por par) | 404 (`EMPTY`) | No se reintenta en la corrida; vuelve a pendiente en las corridas siguientes dentro del plazo de SPEC-001 | Dentro del plazo: no es falla y no bloquea el Job. Agotado el plazo en un endpoint obligatorio o en `sessions`: `FAILED` por plazo agotado, que no hace fallar la corrida ni bloquea el Job (sección 8) |
 | Tarea bronze | Error transitorio | 2 reintentos | Falla el Job + correo |
 | Tarea silver | Error de pipeline | 1 reintento | Falla el Job + correo; Gold no se ejecuta |
-| Tarea gold | Error de SQL | Sin reintento (error lógico) | Falla + correo |
+| Tarea gold | Error de SQL | Sin reintento (error lógico) | Falla + correo; el reporte de calidad no se ejecuta |
+| Tarea quality | Algún control con severidad error | Sin reintento | Falla el Job + correo; el reporte se escribe antes de fallar |
 
-Regla: Gold nunca se recalcula sobre una Silver que falló, para no publicar resultados incompletos como completos.
+Regla: Gold nunca se recalcula sobre una Silver que falló, para no publicar resultados incompletos como completos. Del mismo modo, el reporte de calidad sólo se ejecuta si Gold terminó bien. Las advertencias del reporte (por ejemplo, filas en cuarentena) no hacen fallar el Job.
 
 ## 6. Requerimientos no funcionales específicos
 - Tareas encadenadas con dependencias explícitas; nunca más de 5 tareas concurrentes (límite de Free Edition).
@@ -66,16 +67,18 @@ Regla: Gold nunca se recalcula sobre una Silver que falló, para no publicar res
 ## 7. Criterios de aceptación
 - **CA-01:** una corrida programada sin carreras nuevas termina con éxito sin disparar el Job.
 - **CA-02:** el backfill completo termina con éxito de punta a punta; captura del Job en `evidence/`.
-- **CA-03:** una falla inducida (endpoint inexistente o SQL inválido) genera correo con la tarea y el error.
+- **CA-03:** una falla inducida (endpoint inexistente o SQL inválido) genera un correo que identifica el job y la tarea que falló. La causa concreta no viene en el correo: está en la salida del run. Con ese alcance se da por cumplido (prueba B de S6).
 - **CA-04:** si Silver falla, Gold no se ejecuta.
 - **CA-05:** reprocesar una sola sesión con `force` no modifica datos de otras sesiones.
 - **CA-06:** una corrida con pares `EMPTY` dentro de su plazo y al menos un archivo nuevo termina con éxito y dispara el Job. Test con mocks del manifiesto. [Agregado en 0.2]
 
 ## 8. Supuestos y preguntas abiertas
 - [SUPUESTO] Frecuencia semanal.
-- [PREGUNTA] Efecto de un `FAILED` permanente. Con la regla "un par `FAILED` no dispara el Job", una sola sesión que agote el plazo sin datos en un endpoint obligatorio impediría el Job en todas las corridas siguientes, porque los pares no exitosos vuelven a ser pendientes. Recomendación: distinguir el `FAILED` transitorio (429, 5xx, timeout), que sigue bloqueando, del `FAILED` por agotamiento del plazo, que se informa en el resumen con un código de advertencia, marca la sesión como no procesable y no bloquea al resto. Decidir antes de implementar S2.
+- [DECIDIDO] Efecto de un `FAILED` permanente: el `FAILED` transitorio (429, 5xx, timeout) bloquea el Job; el `FAILED` por plazo agotado (`sin resultados tras el plazo de reintento`) se informa como advertencia de Actions, la corrida termina con éxito y no bloquea al resto. **Límite conocido:** la sesión no se marca como no procesable. `is_pending` devuelve verdadero para todo par `FAILED`, así que un par con el plazo agotado se vuelve a pedir en cada corrida semanal (una solicitud de más por par, sin efecto sobre los datos).
 - [MEDIDO] Estabilización de los datos de una carrera (Yas Marina, `session_key=11436`, fin 06/12/2026 15:00 UTC según `date_end`). Dos snapshots de `drivers`, `laps`, `stints`, `pit`, `race_control` y `weather`, a ~20 h (07/12 11:26 UTC) y a ~69 h (09/12 12:31 UTC): los seis endpoints dan las mismas filas, el mismo hash crudo y el mismo hash canónico (`evidence/s1/t7_*`). Alcance: una sola carrera y ninguna medición antes de las 20 h; no se sabe si se estabilizan antes, y 24 h es un margen elegido, no un mínimo medido.
-- [DECIDIDO] Sólo se extraen sesiones con al menos 24 h desde su fin, y el cron pasa al martes 12:00 UTC. El filtro de 24 h ya está en el extractor (SPEC-001 §4.3, `ingestion/plan.py`); el cron no está implementado.
+- [DECIDIDO] Sólo se extraen sesiones con al menos 24 h desde su fin, y el cron corre el martes 12:07 UTC. El filtro de 24 h está en el extractor (SPEC-001 §4.3, `ingestion/plan.py`) y el cron está en `ingest.yml`.
+- [VERIFICADO] `databricks bundle run pitwall_job` termina con código de salida 1 cuando el Job falla (pruebas B y C de S6), así que el paso de Actions falla y GitHub avisa.
+- [NO VERIFICADO] Qué pasa con la corrida de Databricks si el job de GitHub vence por tiempo (210 min) o se cancela a mano: no se probó si `bundle run` cancela el run remoto o lo deja corriendo.
 - [PREGUNTA] ¿Conviene usar un disparador por llegada de archivos en el volumen en lugar de `bundle run` desde Actions? Evaluar disponibilidad en Free Edition.
 
 ## 9. Historial
