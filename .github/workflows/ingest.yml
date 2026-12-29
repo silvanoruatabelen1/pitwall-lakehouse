@@ -14,7 +14,7 @@ on:
       seasons:
         description: "Temporadas, separadas por espacio (por ejemplo: 2024). Vacío: el año en curso"
         required: false
-        default: "2024"
+        default: ""
       session_keys:
         description: "Sesiones concretas, separadas por espacio (vacío: descubrir todas las carreras)"
         required: false
