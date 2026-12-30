@@ -813,3 +813,140 @@ bien lo que le pedimos, y lo que le pedimos no contempla que el auto chocó.
 - **Lo que sí hace falta igual:** la cifra de un circuito es una mediana y estas dos paradas no la
   mueven, pero sí mueven la **media** y el **desvío** que `agg_pit_loss` publica al lado. Eso es lo
   que conviene decidir, más que la regla.
+
+---
+
+# Base de Gold (bloque 1, parte C)
+
+## C-5. Tipo de neutralización en `fct_pit_loss` — hecho
+
+Se agregaron a `sql/gold/04_fct_pit_loss.sql` cinco columnas, todas informativas:
+
+| Columna | Qué dice |
+|---|---|
+| `window_safety_car`, `window_virtual_safety_car`, `window_sc_restart` | Si la ventana [inicio de L, fin de L+1] toca cada tipo de período. |
+| `neutralization_window` | El tipo de la ventana, con el más restrictivo primero: `RED_FLAG` > `SAFETY_CAR` > `VIRTUAL_SAFETY_CAR` > `SC_RESTART` > `GREEN`. |
+| `neutralization_at_entry` | El régimen **en el instante de entrada al carril** (`pit.date - lane_duration`). Es el que pide el criterio P4-2b. |
+
+**`in_main_figure`, `pit_loss_s` y `track_status` no cambian.**
+
+### Antes y después con `SELECT`, sin escribir nada **[MEDIDO]**
+
+El SQL nuevo se corrió como `SELECT` contra el warehouse y se comparó fila por fila con la tabla
+viva. **No se escribió ninguna tabla.**
+
+| Control | Resultado |
+|---|---|
+| Filas | 2 586 nuevas contra 2 586 actuales |
+| Filas que cambian en `pit_loss_s`, `in_main_figure`, `track_status`, `exclusion_reason`, `baseline_lap_duration`, `under_neutralization`, `local_pace_s` o `is_valid` | **0** |
+| Muestra principal 2024-2025 | 1 014 contra 1 014 |
+| Mediana 2024-2025 | 22,6095 s contra 22,6095 s |
+
+**Ninguna cifra de 2024-2025 cambia.** El cambio es puramente aditivo, así que no hay nada que frenar
+por este lado.
+
+### Lo que muestran las columnas nuevas **[MEDIDO]**
+
+| Temporada | Ventana | Entrada | Paradas | Válidas | En la muestra |
+|---|---|---|---|---|---|
+| 2024 | GREEN | GREEN | 625 | 623 | 541 |
+| 2024 | SAFETY_CAR | SAFETY_CAR | 110 | 101 | 0 |
+| 2024 | RED_FLAG | RED_FLAG | 51 | 0 | 0 |
+| 2024 | VIRTUAL_SAFETY_CAR | VIRTUAL_SAFETY_CAR | 16 | 16 | 0 |
+| 2024 | **VIRTUAL_SAFETY_CAR** | **GREEN** | **14** | **14** | 0 |
+| 2024 | **SAFETY_CAR** | **GREEN** | **7** | **6** | 0 |
+| 2024 | SAFETY_CAR | VIRTUAL_SAFETY_CAR | 1 | 1 | 0 |
+| 2024 | RED_FLAG | SAFETY_CAR | 1 | 0 | 0 |
+| 2025 | GREEN | GREEN | 558 | 550 | 473 |
+| 2025 | SAFETY_CAR | SAFETY_CAR | 214 | 178 | 0 |
+| 2025 | VIRTUAL_SAFETY_CAR | VIRTUAL_SAFETY_CAR | 31 | 30 | 0 |
+| 2025 | **VIRTUAL_SAFETY_CAR** | **GREEN** | **10** | **9** | 0 |
+| 2025 | **SAFETY_CAR** | **GREEN** | **8** | **8** | 0 |
+| *2026* | *GREEN / SAFETY_CAR / VSC / RED_FLAG* | *igual* | *518 / 173 / 99 / 91* | *501 / 155 / 94 / 0* | *334 / 0 / 0 / 0* |
+| *2026* | *VIRTUAL_SAFETY_CAR* | *GREEN* | *43* | *40* | *0* |
+| *2026* | *SAFETY_CAR* | *GREEN* | *7* | *7* | *0* |
+
+**El criterio P4-2b cambia la muestra de verdad:** en 2024-2025 hay **39 paradas** cuya ventana toca
+una neutralización pero que **entraron al carril con la pista verde** (14 + 7 + 10 + 8). Con el
+criterio viejo contaban como neutralizadas; con el nuevo, no. Es el caso de Zandvoort 2025 de la
+sección anterior, y ahora se ve en una columna en vez de descubrirse a mano.
+
+Contando por el instante de entrada y antes de sacar carreras mojadas, 2024-2025 queda con **279
+paradas válidas con entrada bajo auto de seguridad** (101 + 178) y **47 bajo virtual** (16 + 1 + 30).
+El recuento definitivo de P4, ya sin mojadas, es trabajo del bloque 3.
+
+### Pruebas
+
+Seis pruebas nuevas en `tests/test_gold_sql.py`, con el **mismo SQL** corriendo en Spark local sobre
+Silver sintético: parada en verde, bajo auto de seguridad, bajo virtual, la roja ganando sobre el
+auto de seguridad, que `in_main_figure` no se mueve, y el caso que separa las dos columnas — un auto
+de seguridad que **termina antes de que el piloto entre al carril**, donde la ventana da `SAFETY_CAR`
+y la entrada da `GREEN`.
+
+## C-6. El hueco de `SC_RESTART` — medido y **frenado**
+
+### Tenías razón: sí entran vueltas lentas de menos de 200 s **[MEDIDO]**
+
+La afirmación del paso 0 («ninguna vuelta de más de 200 s entra en `fct_clean_laps`») es cierta pero
+no alcanzaba. Comparando cada vuelta limpia contra la mediana de su propio stint:
+
+| Temporada | ¿Carrera con mensajes candidatos? | Vueltas limpias | Más de 10 % lentas | % | Más de 30 % lentas |
+|---|---|---|---|---|---|
+| 2024 | no | 22 535 | 92 | 0,41 | 20 |
+| 2024 | sí | 912 | 12 | 1,32 | 0 |
+| 2025 | no | 19 706 | 12 | 0,06 | 3 |
+| 2025 | sí | 2 733 | 7 | 0,26 | 0 |
+| **2026** | **no** | 15 559 | 30 | 0,19 | 3 |
+| **2026** | **sí** | **7 022** | **79** | **1,13** | **50** |
+
+En 2026, las carreras con mensajes de arranque o relanzamiento detrás del auto de seguridad tienen
+**50 vueltas limpias más de 30 % lentas**, contra 3 en el resto. Y los grupos grandes son
+inconfundibles **[MEDIDO]**:
+
+| Temporada | Circuito | Vuelta | Pilotos | Duración | Ratio contra su stint |
+|---|---|---|---|---|---|
+| 2026 | Monza | 6 | **21** | 125,5–167,8 s | **1,70** |
+| 2024 | Suzuka | 3 | **15** | 132,6–172,9 s | **1,56** |
+| 2026 | Monte Carlo | 70 | **15** | 143,7–167,3 s | **2,06** |
+| 2026 | Zandvoort | 5 | 6 | 134,9–145,9 s | 1,81 |
+| 2026 | Kuala Lumpur | 2 | 4 | 180,6–199,4 s | 1,65 |
+
+Son **vueltas de formación y de relanzamiento que entran como vueltas limpias**. La regla actual
+descarta sólo **la primera** vuelta de cada piloto después del fin del período **[CÓDIGO]**, y cuando
+hay una vuelta de formación extra (`EXTRA FORMATION LAP` en Monza, `SAFETY CAR LIGHTS ON` en
+Zandvoort y Kuala Lumpur) la segunda también sale lenta y se queda adentro.
+
+Dónde aparecen los mensajes candidatos **[MEDIDO]**: `SAFETY CAR LIGHTS ON` 6 veces en 5 carreras de
+2026 y ninguna antes; `EXTRA FORMATION LAP` 4 en 3 carreras de 2026; `FORMATION LAP(S) BEHIND SAFETY
+CAR` 2 en 2025 y 1 en 2026; `ROLLING START` 1 en 2024 y 1 en 2025. **Es un fenómeno de 2026**: los
+mensajes nuevos aparecen con el reglamento nuevo.
+
+### Impacto sobre P1 en 2024-2025: **nulo en la mediana** **[MEDIDO]**
+
+| Control | Resultado |
+|---|---|
+| Vueltas limpias de 2024-2025 | 45 886 |
+| Más de 10 % lentas | 123 (0,27 %), en 96 stints |
+| Más de 30 % lentas | 23, en 23 stints |
+| Paradas de la muestra principal cuya referencia incluye alguna vuelta lenta | **37 de 1 014** |
+| Paradas cuya referencia cambiaría al sacarlas | 35 |
+| **Mediana de 2024-2025** | **22,61 s antes y 22,61 s después** |
+| Cambio mediano de la referencia | **0,0 s** |
+
+### Por qué freno
+
+**No toco `race_control_periods` ni `fct_clean_laps` en este bloque.** Tres razones:
+
+1. **La ventana correcta no es obvia.** Probé la más directa — desde `SESSION STARTED` hasta el
+   `SAFETY CAR LIGHTS OFF` o `ROLLING START` siguiente — y en México 2026 dio una ventana de **7 677
+   s** que se come casi toda la carrera, con 954 vueltas limpias y 58 paradas adentro **[MEDIDO]**.
+   Una regla que puede tragarse una carrera entera no se mete sin diseñarla con cuidado.
+2. **`fct_clean_laps` es insumo de todo.** Alimenta la referencia de P1, la degradación de P2 y la
+   referencia de P4. Un cambio ahí mueve las tres a la vez, y el bloque 1 es P1.
+3. **Para P1 no cambia nada** (tabla de arriba), así que no bloquea este bloque. **Para P2 sí
+   importa mucho**: 21 pilotos con vueltas 70 % más lentas en Monza 2026 son veneno para una
+   pendiente de degradación.
+
+**Lo que hace falta decidir, en el bloque 2 y no acá:** si la regla es por mensaje (agregar los
+candidatos a `race_control_periods`) o por ratio contra el stint (más simple, pero un umbral más
+elegido a mano). La medición ya está hecha; falta la decisión.

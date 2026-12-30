@@ -520,3 +520,93 @@ def test_la_cifra_de_pérdida_sólo_cuenta_las_temporadas_de_model_params(spark,
     assert len(gold["agg_pit_loss"]) == (1 if in_figure else 0)
     params = {row["name"]: row["value"] for row in gold["model_params"]}
     assert (params["pit_loss_first_season"], params["pit_loss_last_season"]) == (2024.0, 2025.0)
+
+
+# --- S7: tipo de neutralización de la parada (SPEC-003 §4) ---------------------------------------
+#
+# `track_status` dice SI hubo neutralización; estas dos columnas dicen DE QUÉ TIPO.
+# `neutralization_window` mira la ventana de dos vueltas y `neutralization_at_entry` el instante de
+# entrada al carril, que es el que usa P4. Con la parada de referencia la entrada cae en
+# `starts[10] + 81,5 s` (salida del carril 3 s después de empezar L+1, menos 21,5 s de carril).
+
+
+def test_parada_en_verde_no_tiene_tipo_de_neutralización(spark):
+    _, gold = standard(spark)
+    [stop] = gold["fct_pit_loss"]
+    assert stop["neutralization_window"] == "GREEN"
+    assert stop["neutralization_at_entry"] == "GREEN"
+    assert (stop["window_safety_car"], stop["window_virtual_safety_car"]) == (False, False)
+    assert stop["in_main_figure"] is True
+
+
+def test_parada_bajo_auto_de_seguridad_dice_el_tipo_en_las_dos_columnas(spark):
+    def control(s):
+        return [event(s, 9, "SAFETY CAR DEPLOYED"), event(s, 12, "SAFETY CAR IN THIS LAP")]
+
+    _, gold = standard(spark, control=control)
+    [stop] = gold["fct_pit_loss"]
+    assert stop["track_status"] == "NEUTRALIZADA"
+    assert stop["neutralization_window"] == "SAFETY_CAR"
+    assert stop["neutralization_at_entry"] == "SAFETY_CAR"
+    assert stop["window_safety_car"] is True and stop["window_virtual_safety_car"] is False
+    assert stop["in_main_figure"] is False
+
+
+def test_parada_bajo_virtual_se_distingue_del_auto_de_seguridad(spark):
+    def control(s):
+        return [
+            event(s, 9, "VIRTUAL SAFETY CAR DEPLOYED"),
+            event(s, 12, "VIRTUAL SAFETY CAR ENDING"),
+        ]
+
+    _, gold = standard(spark, control=control)
+    [stop] = gold["fct_pit_loss"]
+    assert stop["track_status"] == "NEUTRALIZADA"
+    assert stop["neutralization_window"] == "VIRTUAL_SAFETY_CAR"
+    assert stop["neutralization_at_entry"] == "VIRTUAL_SAFETY_CAR"
+    assert stop["window_virtual_safety_car"] is True and stop["window_safety_car"] is False
+
+
+def test_el_régimen_de_la_entrada_no_es_el_de_la_ventana_si_el_período_ya_terminó(spark):
+    """El caso de Zandvoort 2025: la ventana toca el auto de seguridad y la entrada ya es verde.
+
+    El auto de seguridad termina 10 s después de empezar la vuelta de entrada, así que la ventana
+    [inicio de L, fin de L+1] se solapa con el período, pero el piloto entra al carril 81,5 s más
+    tarde, con la pista ya verde. `track_status` no puede distinguirlo; P4 necesita que sí.
+    """
+
+    def control(s):
+        return [
+            event(s, 9, "SAFETY CAR DEPLOYED"),
+            event(s, 10, "SAFETY CAR IN THIS LAP", offset=10),
+        ]
+
+    _, gold = standard(spark, control=control)
+    [stop] = gold["fct_pit_loss"]
+    assert stop["neutralization_window"] == "SAFETY_CAR"
+    assert stop["neutralization_at_entry"] == "GREEN"
+    assert stop["track_status"] == "NEUTRALIZADA"
+
+
+def test_la_roja_gana_sobre_el_auto_de_seguridad_en_el_tipo_de_la_ventana(spark):
+    def control(s):
+        return [
+            event(s, 9, "SAFETY CAR DEPLOYED"),
+            event(s, 10, "RED FLAG", category="Flag", flag="RED"),
+            event(s, 13, "SESSION STARTED", category="SessionStatus"),
+        ]
+
+    _, gold = standard(spark, control=control)
+    [stop] = gold["fct_pit_loss"]
+    assert stop["neutralization_window"] == "RED_FLAG"
+    assert stop["exclusion_reason"] == "bandera_roja"
+
+
+def test_el_tipo_de_neutralización_no_cambia_la_cifra_principal(spark):
+    """Las columnas de S7 son informativas: `in_main_figure` y `pit_loss_s` no las miran."""
+    _, gold = standard(spark)
+    [stop] = gold["fct_pit_loss"]
+    assert stop["pit_loss_s"] == pytest.approx(28.0)
+    assert stop["in_main_figure"] is True
+    [agg] = gold["agg_pit_loss"]
+    assert agg["n_stops_main"] == 1
