@@ -123,6 +123,42 @@ def spearman(xs: Sequence[float], ys: Sequence[float]) -> float | None:
     return sum(a * b for a, b in zip(dx, dy, strict=True)) / (sxx * syy) ** 0.5
 
 
+def spearman_ci(
+    xs: Sequence[float],
+    ys: Sequence[float],
+    reps: int = REPS,
+    seed: int = SEED,
+    ci: float = CI,
+) -> tuple[float, float, float] | None:
+    """Spearman con intervalo, remuestreando los **pares** (un par = un circuito).
+
+    La unidad que se repite acá es el circuito, no la parada: la correlación se calcula sobre 15
+    circuitos, así que el intervalo tiene que decir cuánto se movería con otros 15. Devuelve
+    (rho, extremo bajo, extremo alto), o None si no hay rho sobre los datos originales.
+
+    Los remuestreos degenerados (un lado sin variación, por ejemplo si sale el mismo circuito 15
+    veces) no tienen Spearman definido y se descartan en vez de contarse como cero.
+    """
+    if len(xs) != len(ys):
+        raise ValueError("spearman_ci: las dos listas tienen que medir lo mismo")
+    base = spearman(xs, ys)
+    if base is None:
+        return None
+    pairs = list(zip(xs, ys, strict=True))
+    rng = random.Random(seed)
+    rhos = []
+    for _ in range(reps):
+        picked = [pairs[rng.randrange(len(pairs))] for _ in range(len(pairs))]
+        rho = spearman([a for a, _ in picked], [b for _, b in picked])
+        if rho is not None:
+            rhos.append(rho)
+    if len(rhos) < 2:
+        return None
+    rhos.sort()
+    lo, hi = _quantiles(rhos, ci)
+    return base, lo, hi
+
+
 def replicability(
     first: Sequence[float], second: Sequence[float], max_median_abs_diff: float, min_spearman: float
 ) -> dict[str, float | bool | None]:

@@ -950,3 +950,37 @@ mensajes nuevos aparecen con el reglamento nuevo.
 **Lo que hace falta decidir, en el bloque 2 y no acá:** si la regla es por mensaje (agregar los
 candidatos a `race_control_periods`) o por ratio contra el stint (más simple, pero un umbral más
 elegido a mano). La medición ya está hecha; falta la decisión.
+
+---
+
+# Cierre del bloque 1
+
+Lo medido al cerrar el bloque está en `evidence/s7/p1.md`. Esto sólo corrige o completa puntos de las
+secciones de arriba, sin borrarlas.
+
+## Decisiones tomadas
+
+| | Decisión |
+|---|---|
+| **D-3** | **El hueco de `SC_RESTART` no se toca.** Queda declarado como límite conocido de 2026. P2 usa el filtro del 107 % ya fijado (criterio P2-8) y el contraste de 2026 en P4 va a excluir las carreras con arranque detrás del auto de seguridad. Para P1 el impacto medido es nulo (§C-6). |
+| **D-7** | **Las dos paradas de Zandvoort 2025 con incidente se conservan y se declaran.** Sin regla de exclusión: la propuesta de `incident_suspected` de §B-4 **no se aplica**. Son datos válidos de un hecho real; el intervalo de ese circuito (16,6–49,1) ya avisa que la cifra no se sostiene. |
+| **Tarea `analysis`** | Aprobada, entre `gold` y `quality`. **Se implementa después de validar P2**, no en este bloque. |
+
+## Correcciones a los criterios de P4
+
+- **P4-2b, recuento hecho.** [MEDIDO] La muestra usable de 2024-2025 por **instante de entrada** es de
+  **186 paradas bajo auto de seguridad y 39 bajo virtual**, no 197 y 69. El detalle del recuento y las
+  39 paradas que entraron en verde están en `p1.md` §7.
+- **Los 69 de «bajo virtual» de la sección 3 tenían doble conteo.** [MEDIDO] 13 paradas tuvieron los
+  dos regímenes dentro de la ventana y se contaron en las dos columnas; con régimen único son 56.
+  **Las cifras de la sección 3 que usan 69 hay que leerlas con esa corrección.** La de P4-3 (30 o más
+  paradas usables por régimen) **sigue cumpliéndose** con 186 y 39, aunque el virtual queda al filo.
+- **P4-9, Lusail.** Los «63 de 197» se midieron con el criterio viejo y hay que recontarlos sobre las
+  186. La regla —publicar también el resultado sin Lusail— no cambia.
+
+## Singapore, explicado
+
+El **−7,10 s de Singapore** de la sección 1, que el paso 0 dejó como hipótesis sin verificar, **quedó
+explicado**: en 2025 la FIA subió el límite de velocidad del carril de boxes de 60 a 80 km/h en
+Singapur y en Zandvoort. Está contrastado con `lane_duration` en `p1.md` §3.1. Consecuencia: **en esos
+dos circuitos, P4 y P5 no mezclan años.**

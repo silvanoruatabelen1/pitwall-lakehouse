@@ -11,6 +11,7 @@ from pitwall.p1 import (
     median_ci,
     replicability,
     spearman,
+    spearman_ci,
 )
 
 
@@ -82,6 +83,39 @@ def test_spearman_sin_pares_suficientes_o_sin_variación():
     assert spearman([1.0, 1.0, 1.0], [1.0, 2.0, 3.0]) is None
     with pytest.raises(ValueError):
         spearman([1.0, 2.0], [1.0])
+
+
+def test_el_intervalo_del_spearman_contiene_el_valor_y_usa_la_semilla():
+    """El par (un circuito) es la unidad que se remuestrea, no la parada."""
+    # El orden tiene que estar algo desarmado: con un orden perfecto el remuestreo da 1,0 siempre
+    # y el intervalo no distinguiría una semilla de otra.
+    uno = [18.0, 20.0, 22.0, 24.0, 26.0, 28.0, 30.0]
+    otro = [19.0, 24.0, 21.0, 30.0, 25.0, 23.0, 28.0]
+    out = spearman_ci(uno, otro)
+    assert out is not None
+    rho, lo, hi = out
+    assert rho == pytest.approx(spearman(uno, otro))
+    assert lo <= rho <= hi
+    assert spearman_ci(uno, otro) == out
+    assert spearman_ci(uno, otro, seed=SEED + 1) != out
+
+
+def test_el_intervalo_del_spearman_es_mas_angosto_con_mas_circuitos():
+    """Con pocos circuitos el intervalo tiene que reconocer que casi no se sabe nada."""
+    pocos_x = [1.0, 2.0, 3.0, 4.0]
+    pocos_y = [1.0, 3.0, 2.0, 4.0]
+    muchos_x = [float(i) for i in range(40)]
+    muchos_y = [float(i) + (1.0 if i % 2 else -1.0) for i in range(40)]
+    a, b = spearman_ci(pocos_x, pocos_y), spearman_ci(muchos_x, muchos_y)
+    assert a is not None and b is not None
+    assert (b[2] - b[1]) < (a[2] - a[1])
+
+
+def test_el_intervalo_del_spearman_sin_correlacion_definida():
+    assert spearman_ci([1.0, 1.0, 1.0], [1.0, 2.0, 3.0]) is None
+    assert spearman_ci([1.0, 2.0], [1.0, 2.0]) is None
+    with pytest.raises(ValueError):
+        spearman_ci([1.0, 2.0], [1.0])
 
 
 def test_replica_cuando_las_dos_condiciones_se_cumplen():
