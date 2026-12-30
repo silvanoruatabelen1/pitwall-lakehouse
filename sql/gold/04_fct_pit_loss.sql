@@ -30,8 +30,14 @@
 --   (`local_pace_s`). Sólo marca; el motivo está en el comentario de `local_pace`. Un paso marcado
 --   tiene la pérdida sesgada en unas 2 x la brecha (Mónaco 2025, Russell, vuelta 53: 10,8 s con la
 --   referencia del stint y 16,2 s con el ritmo local).
+-- · `neutralization_window` y `neutralization_at_entry` (S7): qué tipo de neutralización, no sólo si
+--   la hubo. La primera mira toda la ventana [inicio de L, fin de L+1] y por eso una parada puede
+--   tocar dos regímenes; se resuelve con el más restrictivo (roja > auto de seguridad > virtual >
+--   relanzamiento). La segunda mira el régimen en el instante de entrada al carril
+--   (`pit.date - lane_duration`), que es uno solo y es el que usa P4: lo que pasaba cuando el piloto
+--   decidió parar, no lo que pasó después. Ninguna de las dos entra en `in_main_figure`.
 -- · `in_main_figure`: pérdida calculable, pista verde, carrera seca, no consecutivo, con cambio de
---   stint y de 60 s o menos. Es la muestra de `agg_pit_loss`.
+--   stint y de 60 s o menos. Es la muestra de `agg_pit_loss`. **No cambia con S7.**
 CREATE OR REPLACE TABLE pitwall.gold.fct_pit_loss AS
 WITH p AS (
   SELECT
@@ -164,11 +170,33 @@ status AS (
   SELECT
     x.session_key, x.driver_number, x.lap_number,
     bool_or(d.period_type = 'RED_FLAG') AS under_red,
-    bool_or(d.period_type <> 'RED_FLAG') AS under_neutralization
+    bool_or(d.period_type <> 'RED_FLAG') AS under_neutralization,
+    bool_or(d.period_type = 'SAFETY_CAR') AS window_safety_car,
+    bool_or(d.period_type = 'VIRTUAL_SAFETY_CAR') AS window_virtual_safety_car,
+    bool_or(d.period_type = 'SC_RESTART') AS window_sc_restart
   FROM windows x
   JOIN pitwall.gold.race_control_periods d
     ON d.session_key = x.session_key AND d.start_ts < x.window_end AND d.end_ts > x.window_start
   GROUP BY x.session_key, x.driver_number, x.lap_number
+),
+-- Régimen en el INSTANTE DE ENTRADA al carril (`pit.date - lane_duration`), que es el momento en que
+-- el piloto decidió parar. `neutralization_window` mira toda la ventana de dos vueltas y por eso una
+-- parada puede tocar dos regímenes; el instante de entrada es uno solo, así que no hay ambigüedad.
+-- Para P4 el régimen que importa es éste: lo que estaba pasando cuando entró, no lo que pasó después.
+entry_status AS (
+  SELECT
+    w.session_key, w.driver_number, w.lap_number,
+    max_by(d.period_type, CASE d.period_type
+      WHEN 'RED_FLAG' THEN 4 WHEN 'SAFETY_CAR' THEN 3
+      WHEN 'SC_RESTART' THEN 2 ELSE 1 END) AS entry_period_type
+  FROM with_stints w
+  JOIN pitwall.gold.race_control_periods d
+    ON d.session_key = w.session_key
+   AND d.start_ts <= timestamp_micros(
+         unix_micros(w.pit_date) - CAST(round(w.lane_duration * 1e6) AS BIGINT))
+   AND d.end_ts >= timestamp_micros(
+         unix_micros(w.pit_date) - CAST(round(w.lane_duration * 1e6) AS BIGINT))
+  GROUP BY w.session_key, w.driver_number, w.lap_number
 ),
 joined AS (
   SELECT
@@ -177,6 +205,10 @@ joined AS (
     CASE WHEN lp.n_local_laps >= 3 THEN lp.local_pace_s END AS local_pace_s,
     coalesce(s.under_red, false) AS under_red,
     coalesce(s.under_neutralization, false) AS under_neutralization,
+    coalesce(s.window_safety_car, false) AS window_safety_car,
+    coalesce(s.window_virtual_safety_car, false) AS window_virtual_safety_car,
+    coalesce(s.window_sc_restart, false) AS window_sc_restart,
+    coalesce(es.entry_period_type, 'GREEN') AS entry_period_type,
     coalesce(wt.race_is_wet, false) AS race_is_wet,
     coalesce(w.lane_duration > p.long_s, false) AS lane_over_60s,
     coalesce(w.stint_before IS NOT NULL AND w.stint_after IS NOT NULL
@@ -193,6 +225,9 @@ joined AS (
   LEFT JOIN status s
     ON s.session_key = w.session_key AND s.driver_number = w.driver_number
    AND s.lap_number = w.lap_number
+  LEFT JOIN entry_status es
+    ON es.session_key = w.session_key AND es.driver_number = w.driver_number
+   AND es.lap_number = w.lap_number
   LEFT JOIN wet wt ON wt.session_key = w.session_key
 ),
 reasoned AS (
@@ -241,6 +276,18 @@ SELECT
   CASE WHEN under_red THEN 'ROJA'
        WHEN under_neutralization THEN 'NEUTRALIZADA'
        ELSE 'VERDE' END AS track_status,
+  window_safety_car,
+  window_virtual_safety_car,
+  window_sc_restart,
+  -- Régimen de la VENTANA de dos vueltas, con el más restrictivo primero. `track_status` dice si
+  -- hubo neutralización; esto dice de qué tipo. No entra en `in_main_figure`.
+  CASE WHEN under_red THEN 'RED_FLAG'
+       WHEN window_safety_car THEN 'SAFETY_CAR'
+       WHEN window_virtual_safety_car THEN 'VIRTUAL_SAFETY_CAR'
+       WHEN window_sc_restart THEN 'SC_RESTART'
+       ELSE 'GREEN' END AS neutralization_window,
+  -- Régimen en el INSTANTE DE ENTRADA al carril: el que usa P4.
+  entry_period_type AS neutralization_at_entry,
   lane_over_60s,
   is_consecutive,
   has_tyre_change,
