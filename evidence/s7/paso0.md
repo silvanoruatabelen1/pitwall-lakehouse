@@ -685,3 +685,131 @@ de números» que sigue:
 4. **Sección 4, «P1, P2 y P4 no están afectadas»:** sigue en pie para las vueltas de más de 200 s,
    pero **no prueba** que no entren vueltas lentas de **menos** de 200 s corridas bajo un régimen que
    `race_control_periods` no reconoce. Eso se mide en la Parte C de este bloque, no está medido acá.
+
+---
+
+# Conciliación de números
+
+Medido el 30/12/2026. Resuelve los cuatro puntos de la Parte B del bloque 1.
+
+## B-1. 1 640 contra 1 646 paradas en 2024-2025
+
+**[MEDIDO] El total real es 1 646.** `fct_pit_loss` tiene 1 646 filas de 2024-2025 y
+`pitwall.silver.pit_stops` tiene exactamente las mismas 1 646 en carreras de esas temporadas: Gold no
+pierde ni agrega ninguna. El 1 646 de S5 es el correcto.
+
+**El 1 640 es un error de mi consulta del paso 0, no de los datos.** La consulta que separa auto de
+seguridad de virtual (lote `3a`) reconstruye la ventana de la parada con un `JOIN` a
+`pitwall.silver.laps` para tomar `date_start` de la vuelta de entrada. Ese `JOIN` es interno, así que
+**una parada cuya vuelta de entrada no existe como fila en `laps` se cae de la cuenta**.
+
+Son 7 paradas en total **[MEDIDO]**, 6 de ellas en 2024-2025:
+
+| Temporada | Circuito | Sesión | Piloto | Vuelta | Motivo de exclusión |
+|---|---|---|---|---|---|
+| 2025 | Miami | 10033 | 5 | 19 | `sin_vuelta_de_salida` |
+| 2025 | Miami | 10033 | 18 | 20 | `sin_vuelta_de_salida` |
+| 2025 | Miami | 10033 | 6 | 22 | `sin_vuelta_de_salida` |
+| 2025 | Miami | 10033 | 31 | 23 | `sin_vuelta_de_salida` |
+| 2025 | Miami | 10033 | 55 | 25 | `sin_duracion_de_entrada` |
+| 2025 | Miami | 10033 | 12 | 25 | `sin_duracion_de_entrada` |
+| *2026* | *Melbourne* | *11234* | *18* | *46* | *`sin_vuelta_de_salida`* |
+
+**Las 6 son de Miami 2025**, la carrera que SPEC-003 §4 ya documenta como la que **pierde 24 de 57
+vueltas por piloto en la propia fuente**. No hay vuelta de entrada que buscar porque OpenF1 no la
+publicó.
+
+**Consecuencia:** ninguna. Las 7 ya estaban excluidas por `exclusion_reason` y ninguna podía entrar en
+la muestra principal. Pero la tabla de la sección 3 dice «Paradas 825 / 815» cuando lo correcto es
+**825 / 821**, y el total **1 646**. Las columnas de régimen de esa tabla cuentan sobre 1 640.
+
+## B-2. Las neutralizadas de P1 (138 y 225) contra las de P4
+
+**No se contradicen: cuentan cosas distintas.** Reconstruyendo el tipo de régimen sobre exactamente
+las mismas filas, la suma cierra al número **[MEDIDO]**:
+
+| Temporada | P1: `is_valid AND under_neutralization` | De ésas, auto de seguridad | De ésas, virtual | En los dos a la vez | Sin tipo reconstruido |
+|---|---|---|---|---|---|
+| 2024 | **138** | 108 | 44 | 14 | **0** |
+| 2025 | **225** | 186 | 39 | 0 | **0** |
+
+108 + 44 − 14 = **138**. 186 + 39 − 0 = **225**. Cierra exacto y no queda ninguna parada
+neutralizada sin tipo, así que la reconstrucción del régimen no inventa ni pierde nada.
+
+La diferencia con la tabla de P4 (134 y 45 en 2024; 222 y 41 en 2025) es el filtro:
+
+- La columna **«Neutralizadas» de la tabla de P1** cuenta sólo paradas **válidas**
+  (`is_valid`, es decir con pérdida calculable).
+- Las columnas **«Bajo auto seg.» y «Bajo virtual» de la tabla de P4** cuentan **todas** las paradas
+  del régimen, válidas o no. En 2024: 166 neutralizadas en total contra 138 válidas **[MEDIDO]**.
+- Las columnas **«usables»** de P4 además sacan bandera roja y carreras mojadas.
+
+Son tres poblaciones encajadas, no tres mediciones del mismo número. Lo que faltaba en el paso 0 era
+decirlo.
+
+## B-3. Los 21 / 21 / 19 circuitos de la sección 5
+
+**[MEDIDO] Confirmado: son sólo carreras secas.** Los circuitos de cada temporada con carreras
+terminadas son **24, 24 y 23**; los que tienen al menos una vuelta limpia en carrera **seca** son
+**21, 21 y 19**, y da lo mismo exigir además compuesto liso. La diferencia son las carreras mojadas:
+3, 3 y 4. La fila de la sección 5 debería decir «circuitos con carrera seca».
+
+## B-4. Zandvoort 2025, vuelta 27, pilotos 30 y 55 — **hay un incidente registrado**
+
+**[MEDIDO] No las excluí y no las excluyo.** Esto es lo que hay:
+
+| Piloto | Vuelta 27 | ¿Paró en la 27? | Carril |
+|---|---|---|---|
+| **30** | **124,5 s** | sí | 22,2 s |
+| **55** | **123,4 s** | sí | 29,4 s |
+| Los otros 17 | 74,6 a 79,2 s | no | — |
+
+Las dos vueltas anómalas son de los **únicos dos pilotos que pararon en esa vuelta**, y duran unos 47
+s más que las de todos los demás. El carril de boxes fue normal en los dos casos, así que el tiempo
+no se perdió en el carril.
+
+**En `race_control` de esa carrera aparece, comprobado:**
+
+| Vuelta del líder | Mensaje | Hora |
+|---|---|---|
+| 26 | `SAFETY CAR IN THIS LAP` | 13:37:09 |
+| 26 | `TRACK CLEAR` | 13:38:27 |
+| **29** | **`TURN 1 INCIDENT INVOLVING CARS 55 (SAI) AND 30 (LAW) NOTED`** | **13:41:29** |
+| 31 | `FIA STEWARDS: TURN 1 INCIDENT INVOLVING CARS 55 (SAI) AND 30 (LAW) UNDER INVESTIGATION` | 13:44:12 |
+| 31 | `VIRTUAL SAFETY CAR DEPLOYED` | 13:44:35 |
+
+**Dirección de carrera registró un incidente en la curva 1 entre exactamente esos dos autos, el 55 y
+el 30.** Son los mismos dos de las vueltas anómalas. El mensaje figura en la vuelta 29, pero
+SPEC-003 §4 ya documenta que **el `lap_number` de un mensaje es el del líder, no el de cada piloto**,
+y que los mensajes de incidente llegan con demora: el incidente pudo ocurrir en su vuelta 27.
+
+**Por qué quedaron marcadas como pista verde:** sus vueltas 27 arrancan a las 13:38:38, **11 segundos
+después** del `TRACK CLEAR` y 89 segundos después del `SAFETY CAR IN THIS LAP` que cierra el período.
+`race_control_periods` cierra el auto de seguridad en ese mensaje **[CÓDIGO]**, así que la ventana de
+la parada ya no se solapa con ningún período y `track_status` da `VERDE`. Y como el resto del pelotón
+ya corría a 74-79 s, que es ritmo normal de Zandvoort, la pista efectivamente estaba verde: **lo
+anómalo son estos dos autos, no la pista**.
+
+**Conclusión [MEDIDO + CÓDIGO]:** la pérdida de 78 s es un dato válido de una parada **contaminada
+por un incidente entre los dos autos**, no un error de datos ni un problema de la clasificación de
+neutralizaciones. Es el mismo tipo de caso que el mínimo de 10,8 s de Mónaco de S5: el método mide
+bien lo que le pedimos, y lo que le pedimos no contempla que el auto chocó.
+
+### Regla general propuesta (no aplicada)
+
+**No la aplico en este bloque.** La propongo para que la decidas:
+
+> Marcar (no excluir) una parada con `incident_suspected` cuando la vuelta de entrada o la de salida
+> supere la referencia del piloto en **más de 30 s** sin que lo expliquen ni el carril
+> (`lane_duration`) ni un período de neutralización.
+
+- **A favor:** es una regla por umbral, del mismo tipo que `lane_over_60s` y `baseline_drift`, que ya
+  existen; marca y no borra, así que no cambia ninguna cifra publicada; y hace visible un caso que
+  hoy sólo se descubre mirando a mano.
+- **En contra:** 30 s es un umbral elegido sin sustento, como `baseline_drift_max_s`. Y cruzar con
+  los mensajes de `race_control` que nombran el número de auto sería más preciso, pero el
+  `lap_number` del mensaje es el del líder, así que atribuirlo a la vuelta correcta de cada piloto
+  pide trabajo que todavía no está hecho.
+- **Lo que sí hace falta igual:** la cifra de un circuito es una mediana y estas dos paradas no la
+  mueven, pero sí mueven la **media** y el **desvío** que `agg_pit_loss` publica al lado. Eso es lo
+  que conviene decidir, más que la regla.
