@@ -984,3 +984,28 @@ El **−7,10 s de Singapore** de la sección 1, que el paso 0 dejó como hipóte
 explicado**: en 2025 la FIA subió el límite de velocidad del carril de boxes de 60 a 80 km/h en
 Singapur y en Zandvoort. Está contrastado con `lane_duration` en `p1.md` §3.1. Consecuencia: **en esos
 dos circuitos, P4 y P5 no mezclan años.**
+
+## Verificación del despliegue (30/12/2026)
+
+El bloque 1 se mergeó a `main`, se desplegó desde GitHub Actions con la aprobación manual del
+environment `databricks-deploy`, y el job corrió una vez.
+
+| Qué | Esperado | **Medido** |
+|---|---|---|
+| Workflow `deploy` | verde | **`plan` success y `deploy` success** |
+| SQL de Gold en el workspace | el de `main` | **sha256 idéntico** en `04_fct_pit_loss.sql`, `07_agg_degradation.sql` y `src/pitwall/p1.py` |
+| Corrida del job | SUCCESS | **`TERMINATED SUCCESS`**, 4 min 37 s |
+| Paradas 2024-2025 | 1 646 | **1 646** |
+| Muestra principal 2024-2025 | 1 014 | **1 014** |
+| Mediana de la muestra principal | 22,61 s | **22,6095 s** |
+| Columnas nuevas | 5 presentes | **las 5**: `window_safety_car`, `window_virtual_safety_car`, `window_sc_restart`, `neutralization_window`, `neutralization_at_entry` |
+| `quality` | sin errores | **204 controles, 0 errores, 5 advertencias** |
+
+La tabla cruzada de ventana contra entrada da **exactamente lo mismo** que la comparación hecha con
+`SELECT` antes de desplegar (1 183 / 51 / 1 / 15 / 324 / 1 / 24 / 47), y el control
+`gold_sin_caida_de_filas` da 2 586 contra un mínimo de 2 586.
+
+**Las 5 advertencias son las de siempre y ninguna es nueva:** `DQ-03_lap_duration_plausible` (384, el
+valor conocido desde que entró 2026), `DQ-04_compound_conocido` (3), `DQ-05_rango_de_vueltas_no_vacio`
+(31), `DQ-05_stints_sin_solapamiento` (1) y 2 filas de `race_control` en cuarentena por DQ-02.
+Ninguna tiene que ver con las columnas nuevas.
