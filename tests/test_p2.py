@@ -138,23 +138,53 @@ def carrera_de_un_solo_stint(desplazar: bool) -> list[Lap]:
 
 
 @pytest.mark.parametrize("desplazar", [False, True])
-def test_el_modelo_avisa_cuando_no_puede_separar_edad_y_vuelta(desplazar):
-    """El caso que importa: si la edad es el número de vuelta corrido, no se fuerza un número.
+def test_con_un_solo_stint_por_piloto_no_se_estima(desplazar):
+    """Con un stint por piloto la edad es el número de vuelta menos una constante por piloto.
 
-    Con **un solo stint por piloto**, la edad es el número de vuelta menos la vuelta en que ese
-    piloto arrancó, y esa constante ya está dentro de su efecto fijo. O sea que la columna de edad
-    es una combinación exacta de la del número de vuelta y las de piloto. **Da igual que arranquen
-    todos juntos o en vueltas distintas**: la combinación sigue siendo exacta. El ajuste tiene que
-    declararse **no estimable**, no devolver un coeficiente inventado.
+    Esa constante ya está dentro del efecto fijo, así que la columna de edad es una combinación
+    exacta de la del número de vuelta y las de piloto. **Da igual que arranquen todos juntos o en
+    vueltas distintas.** El criterio P2-1 lo corta antes incluso de armar el modelo, por falta de
+    pilotos con dos stints, y la variación propia de la edad da cero.
     """
-    ajuste = fit_race(carrera_de_un_solo_stint(desplazar=desplazar))
+    laps = carrera_de_un_solo_stint(desplazar=desplazar)
+    ajuste = fit_race(laps)
+    assert ajuste.estimable is False
+    assert ajuste.reason is not None and "2 o más stints" in ajuste.reason
+    assert ajuste.lap_coef_s is None
+    # Exactamente cero salvo error de redondeo: la columna no tiene nada propio.
+    assert independent_variation(laps) == pytest.approx(0.0, abs=1e-12)
+
+
+def test_el_modelo_avisa_cuando_todos_paran_en_la_misma_vuelta():
+    """El caso que obliga a la guarda de rango: hay stints de sobra y la edad sigue siendo exacta.
+
+    Si **todos** los pilotos paran en la misma vuelta, la edad es el número de vuelta menos una
+    constante *por compuesto*, y esa constante está dentro de las columnas de compuesto. Pasa los
+    mínimos de P2-1 (dos stints por piloto, cinco en total) y aun así no se puede estimar. El ajuste
+    tiene que **declararlo**, no devolver un coeficiente inventado.
+    """
+    rng = random.Random(3)
+    laps: list[Lap] = []
+    for driver, base in BASE.items():
+        for compuesto, desde, hasta, stint in (("SOFT", 2, 28, 1), ("MEDIUM", 29, 56, 2)):
+            for n, lap_number in enumerate(range(desde, hasta + 1)):
+                laps.append(
+                    Lap(
+                        driver=driver,
+                        lap_number=lap_number,
+                        stint=stint,
+                        compound=compuesto,
+                        tyre_age=float(n),
+                        lap_duration=base
+                        + VUELTA * lap_number
+                        + PENDIENTE[compuesto] * n
+                        + rng.gauss(0.0, RUIDO),
+                    )
+                )
+    ajuste = fit_race(laps)
     assert ajuste.estimable is False
     assert ajuste.reason is not None and "rango" in ajuste.reason
     assert ajuste.lap_coef_s is None
-    # Exactamente cero salvo error de redondeo: la columna no tiene nada propio.
-    assert independent_variation(carrera_de_un_solo_stint(desplazar=desplazar)) == pytest.approx(
-        0.0, abs=1e-12
-    )
 
 
 def test_con_tres_stints_la_variacion_propia_es_baja_y_se_informa_igual():
@@ -288,3 +318,20 @@ def test_la_semilla_cambia_el_intervalo_del_resumen():
     uno = summarize_by_compound(ajustes)
     assert uno == summarize_by_compound(ajustes)
     assert summarize_by_compound(ajustes, seed=SEED + 1) != uno
+
+
+def test_hacen_falta_pilotos_con_dos_stints():
+    """Criterio P2-1: sin pilotos que hayan usado dos compuestos, no hay con qué separar la edad."""
+    laps = carrera_sintetica()
+    # Deja a cada piloto un solo stint, el primero: quedan 5 stints pero ninguno con dos.
+    uno_por_piloto = [lap for lap in laps if lap.stint == 1]
+    ajuste = fit_race(uno_por_piloto)
+    assert ajuste.estimable is False
+    assert ajuste.reason is not None and "2 o más stints" in ajuste.reason
+
+
+def test_una_carrera_con_pocos_stints_no_se_estima():
+    laps = [lap for lap in carrera_sintetica() if lap.driver in (1, 11) and lap.stint <= 2]
+    ajuste = fit_race(laps)
+    assert ajuste.estimable is False
+    assert ajuste.reason is not None and "stints" in ajuste.reason

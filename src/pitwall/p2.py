@@ -192,12 +192,21 @@ def _compound_counts(laps: Sequence[Lap]) -> dict[str, tuple[int, int, float]]:
     return out
 
 
-def fit_race(laps: Sequence[Lap], min_laps: int = 60, min_drivers: int = 3) -> RaceFit:
+def fit_race(
+    laps: Sequence[Lap],
+    min_laps: int = 60,
+    min_stints: int = 5,
+    min_drivers_with_2_stints: int = 3,
+) -> RaceFit:
     """Ajusta una carrera, con errores agrupados por piloto (criterio P2-1b).
 
-    `min_laps` y `min_drivers` son los mínimos de P2-1 para que la celda se estime. Un compuesto que
-    no llega a sus propios mínimos se marca **no estimable** y no se fuerza: su columna se saca del
-    modelo, porque dejarla ensucia los errores de las demás.
+    Los tres mínimos son los de P2-1: **60 vueltas limpias**, **5 stints** y **3 pilotos con 2 o más
+    stints** (los dos primeros son `degradation_min_laps` y `degradation_min_stints` de
+    `model_params`). El tercero es el que importa de verdad: sin pilotos que hayan rodado con dos
+    compuestos distintos, la edad no se puede separar del número de vuelta.
+
+    Un compuesto que no llega a sus propios mínimos se marca **no estimable** y no se fuerza: su
+    columna se saca del modelo, porque dejarla ensucia los errores de las demás.
     """
     laps = list(laps)
     drivers = sorted({lap.driver for lap in laps})
@@ -205,8 +214,16 @@ def fit_race(laps: Sequence[Lap], min_laps: int = 60, min_drivers: int = 3) -> R
     if len(laps) < min_laps:
         base.reason = f"menos de {min_laps} vueltas limpias"
         return base
-    if len(drivers) < min_drivers:
-        base.reason = f"menos de {min_drivers} pilotos"
+    stints = {(lap.driver, lap.stint) for lap in laps}
+    if len(stints) < min_stints:
+        base.reason = f"menos de {min_stints} stints"
+        return base
+    por_piloto: dict[int, set[int]] = {}
+    for d, st in stints:
+        por_piloto.setdefault(d, set()).add(st)
+    con_dos = sum(1 for v in por_piloto.values() if len(v) >= 2)
+    if con_dos < min_drivers_with_2_stints:
+        base.reason = f"menos de {min_drivers_with_2_stints} pilotos con 2 o más stints"
         return base
 
     counts = _compound_counts(laps)
