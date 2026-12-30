@@ -10,7 +10,14 @@ import random
 
 import pytest
 
-from pitwall.p2 import (
+# El job `quality` del CI instala sólo `requirements-dev.txt`: sin esto, importar el módulo rompería
+# la recolección de todos los tests, aunque la marca `analysis` los deseleccione. En el job
+# `analysis` el paso «Versiones» importa las dos librerías antes de correr pytest, así que una
+# omisión silenciosa no puede dejar ese job en verde.
+pytest.importorskip("numpy")
+pytest.importorskip("statsmodels")
+
+from pitwall.p2 import (  # noqa: E402
     MIN_INDEPENDENT_VARIATION,
     SEED,
     CompoundFit,
