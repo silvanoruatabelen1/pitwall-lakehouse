@@ -2,7 +2,9 @@
 
 Sprints semanales de 6–10 horas, sin fecha límite externa. Cada sprint cierra con evidencia funcional en el repositorio, actualización de `03_estado_actual.md` y la rutina de cierre en Claude Code.
 
-**Regla de recorte:** núcleo innegociable = sprints 0 a 5 (con P1). Se recorta en este orden: S8 (Snowflake), P3 en S7, MLflow.
+**Regla de recorte:** núcleo innegociable = sprints 0 a 5 (con P1), más S7 (P2, P4 y P5) y S9. Se recorta en este orden: los extras, después S8.
+
+**Extras, fuera del núcleo:** P3 (undercut), módulo Snowflake con dbt, MLflow y telemetría (`car_data` y `location`). Se hacen si sobra tiempo, después de S9.
 
 | Sprint | Objetivo | Criterio de aceptación (evidencia) | Fundamentos a estudiar |
 |---|---|---|---|
@@ -13,6 +15,7 @@ Sprints semanales de 6–10 horas, sin fecha límite externa. Cada sprint cierra
 | S4 | Silver con Lakeflow Declarative Pipelines | Tablas Silver tipadas y únicas por clave; expectativas con métricas; cuarentena con motivo | Expectativas, CDC/MERGE, calidad declarativa |
 | S5 | Gold: pérdida en boxes y vueltas limpias/degradación | SQL versionado en `sql/gold/`; resultados exportados; validación contra dos carreras conocidas | Funciones de ventana, modelado dimensional, validación de métricas |
 | S6 | Orquestación con Lakeflow Jobs y Asset Bundles desplegados desde CI | Pipeline completo de punta a punta disparado desde GitHub Actions; falla inducida notifica por correo | Jobs, dependencias, reintentos, Asset Bundles, CI/CD |
-| S7 | Undercut + extensión opcional MLflow | Casos de undercut con verificación manual; si hay MLflow, experimento registrado | Diseño de métricas evaluables, ciclo de vida de modelos |
-| S8 | Módulo Snowflake (trial 30 días, opcional) | Gold cargado en Snowflake y modelado con dbt; comparación documentada | Snowflake, warehouses virtuales, dbt |
+| S7 | Preguntas (P1, P2, P4 y P5) y tablero de AI/BI | P1 con intervalos y replicabilidad entre años; P2 estimado en Python con validación sobre datos sintéticos; P4 contra los que no pararon; P5 combinando las tres; tablero versionado en el bundle y desplegado desde CI | Diseño de métricas evaluables, inferencia con conglomerados, tableros como código |
+| S8 | Capa semántica y MCP | Métricas definidas una sola vez sobre Gold y consultables; servidor MCP expuesto y probado contra las preguntas del núcleo | Capas semánticas, métricas gobernadas, Model Context Protocol |
 | S9 | QA y publicación | README como case study; un tercero puede reproducirlo; evidencias enlazadas | Comunicación técnica |
+| Extras | P3 (undercut), Snowflake con dbt, MLflow, telemetría | Lo que llegue, después de S9, cada uno con su evidencia | Según el extra |
