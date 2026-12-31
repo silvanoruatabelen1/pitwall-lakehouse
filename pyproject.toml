@@ -9,6 +9,10 @@ dependencies = ["requests>=2.31", "databricks-sdk>=0.40"]
 dev = ["pytest>=8.0", "ruff>=0.5"]
 # Spark 4.3.0 y JDK 21: el runtime de Lakeflow (canal CURRENT, Databricks Runtime 19).
 spark = ["pyspark==4.3.0"]
+# Versiones exactas de la versión 4 del entorno serverless, medidas en el workspace el 30/12/2026:
+# `python=3.12.3 | numpy=2.1.3 | scipy=1.15.1 | pandas=2.2.3 | statsmodels=0.14.4`. Se fijan para que
+# un coeficiente calculado en local sea el mismo que el del job.
+analysis = ["numpy==2.1.3", "scipy==1.15.1", "pandas==2.2.3", "statsmodels==0.14.4"]
 
 [tool.ruff]
 line-length = 100
@@ -23,5 +27,8 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["spark: necesita PySpark y Java (job aparte del CI)"]
+markers = [
+  "spark: necesita PySpark y Java (job aparte del CI)",
+  "analysis: necesita numpy y statsmodels (job aparte del CI)",
+]
 pythonpath = ["."]
