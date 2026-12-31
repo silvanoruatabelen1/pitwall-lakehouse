@@ -26,6 +26,7 @@ from pitwall.p2 import (  # noqa: E402
     compound_order_holds,
     filter_slow_laps,
     fit_race,
+    fit_race_common,
     independent_variation,
     lap_coefficient_summary,
     summarize_by_compound,
@@ -342,3 +343,65 @@ def test_una_carrera_con_pocos_stints_no_se_estima():
     ajuste = fit_race(laps)
     assert ajuste.estimable is False
     assert ajuste.reason is not None and "stints" in ajuste.reason
+
+
+# --- variante posterior al resultado de P2: una pendiente de edad común (criterio P5-R1) ----------
+def carrera_pendiente_comun(seed: int = 7, pendiente: float = 0.05) -> list[Lap]:
+    """Como `carrera_sintetica`, pero **los tres compuestos degradan igual** y cada uno tiene su
+    propio nivel: lo que la variante tiene que recuperar."""
+    niveles = {"SOFT": -0.4, "MEDIUM": 0.0, "HARD": 0.3}
+    rng = random.Random(seed)
+    laps = []
+    for i, (driver, base) in enumerate(BASE.items()):
+        corte1, corte2 = 18 + i * 2, 38 + i * 2
+        for compuesto, desde, hasta, stint in [
+            ("SOFT", 2, corte1, 1),
+            ("MEDIUM", corte1 + 1, corte2, 2),
+            ("HARD", corte2 + 1, 56, 3),
+        ]:
+            for n, lap_number in enumerate(range(desde, hasta + 1)):
+                laps.append(
+                    Lap(
+                        driver=driver,
+                        lap_number=lap_number,
+                        stint=stint,
+                        compound=compuesto,
+                        tyre_age=float(n),
+                        lap_duration=base
+                        + VUELTA * lap_number
+                        + niveles[compuesto]
+                        + pendiente * n
+                        + rng.gauss(0.0, RUIDO),
+                    )
+                )
+    return laps
+
+
+def test_la_variante_comun_recupera_la_pendiente_y_los_niveles_no_la_sesgan():
+    ajuste = fit_race_common(carrera_pendiente_comun())
+    assert ajuste.estimable, ajuste.reason
+    assert ajuste.slope_s_per_lap == pytest.approx(0.05, abs=0.015)
+    assert (
+        ajuste.slope_s_per_lap - 2 * ajuste.std_error
+        <= 0.05
+        <= (ajuste.slope_s_per_lap + 2 * ajuste.std_error)
+    )
+    assert ajuste.lap_coef_s == pytest.approx(VUELTA, abs=0.02)
+
+
+def test_con_pendientes_distintas_la_comun_queda_entre_la_menor_y_la_mayor():
+    """No es el promedio exacto, pero tiene que caer entre las pendientes que se pusieron."""
+    ajuste = fit_race_common(carrera_sintetica())
+    assert min(PENDIENTE.values()) < ajuste.slope_s_per_lap < max(PENDIENTE.values())
+
+
+def test_la_variante_comun_respeta_los_mismos_minimos_de_carrera():
+    assert not fit_race_common(carrera_pendiente_comun()[:30]).estimable
+    un_stint = [lap for lap in carrera_pendiente_comun() if lap.stint == 1]
+    assert fit_race_common(un_stint).reason is not None
+
+
+def test_la_variante_comun_informa_la_variacion_propia_de_la_edad():
+    ajuste = fit_race_common(carrera_pendiente_comun())
+    assert ajuste.independent_variation is not None
+    assert 0.0 < ajuste.independent_variation < 1.0

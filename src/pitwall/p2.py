@@ -279,6 +279,111 @@ def fit_race(
     return out
 
 
+@dataclass
+class CommonFit:
+    """Variante posterior al resultado de P2: **una pendiente de edad** común a los compuestos.
+
+    Cada compuesto conserva su nivel (constante), pero comparten la pendiente. Es lo que usa P5
+    (criterio P5-R1): P2 mostró que las tres pendientes por compuesto se pisan, así que separar la
+    tasa por compuesto agrega ruido y no información.
+    """
+
+    n_laps: int
+    n_drivers: int
+    estimable: bool
+    reason: str | None = None
+    slope_s_per_lap: float | None = None
+    std_error: float | None = None
+    lap_coef_s: float | None = None
+    independent_variation: float | None = None
+
+
+def _design_common(laps: Sequence[Lap]) -> tuple[np.ndarray, list[str]]:
+    """Piloto (sin intercepto), vuelta, nivel de cada compuesto menos uno y **una** edad."""
+    drivers = sorted({lap.driver for lap in laps})
+    compounds = sorted({lap.compound for lap in laps})
+    cols: list[np.ndarray] = []
+    names: list[str] = []
+    for d in drivers:
+        cols.append(np.array([1.0 if lap.driver == d else 0.0 for lap in laps]))
+        names.append(f"piloto_{d}")
+    cols.append(np.array([float(lap.lap_number) for lap in laps]))
+    names.append("vuelta")
+    for c in compounds[1:]:
+        cols.append(np.array([1.0 if lap.compound == c else 0.0 for lap in laps]))
+        names.append(f"compuesto_{c}")
+    cols.append(np.array([lap.tyre_age for lap in laps], dtype=float))
+    names.append("edad")
+    return np.column_stack(cols), names
+
+
+def fit_race_common(
+    laps: Sequence[Lap],
+    min_laps: int = 60,
+    min_stints: int = 5,
+    min_drivers_with_2_stints: int = 3,
+) -> CommonFit:
+    """Ajusta una carrera con una pendiente de edad común (criterio P5-R1).
+
+    Mismos mínimos de carrera que `fit_race`; un compuesto que no llega a `MIN_LAPS_PER_COMPOUND`
+    vueltas o `MIN_STINTS_PER_COMPOUND` stints sale del modelo (su nivel no se puede estimar).
+    Errores agrupados por piloto, como en P2.
+    """
+    laps = list(laps)
+    drivers = sorted({lap.driver for lap in laps})
+    base = CommonFit(n_laps=len(laps), n_drivers=len(drivers), estimable=False)
+    if len(laps) < min_laps:
+        base.reason = f"menos de {min_laps} vueltas limpias"
+        return base
+    stints = {(lap.driver, lap.stint) for lap in laps}
+    if len(stints) < min_stints:
+        base.reason = f"menos de {min_stints} stints"
+        return base
+    por_piloto: dict[int, set[int]] = {}
+    for d, st in stints:
+        por_piloto.setdefault(d, set()).add(st)
+    if sum(1 for v in por_piloto.values() if len(v) >= 2) < min_drivers_with_2_stints:
+        base.reason = f"menos de {min_drivers_with_2_stints} pilotos con 2 o más stints"
+        return base
+
+    usables = {
+        c
+        for c, (n, st, _) in _compound_counts(laps).items()
+        if n >= MIN_LAPS_PER_COMPOUND and st >= MIN_STINTS_PER_COMPOUND
+    }
+    usadas = [lap for lap in laps if lap.compound in usables]
+    if len(usadas) < min_laps:
+        base.reason = "ningún compuesto llega a los mínimos"
+        return base
+    edades = [lap.tyre_age for lap in usadas]
+    if max(edades) - min(edades) < MIN_AGE_RANGE:
+        base.reason = f"la edad varía menos de {MIN_AGE_RANGE} vueltas"
+        return base
+
+    x, names = _design_common(usadas)
+    y = np.array([lap.lap_duration for lap in usadas], dtype=float)
+    if np.linalg.matrix_rank(x) < x.shape[1]:
+        base.reason = "la matriz del modelo es deficiente de rango"
+        return base
+    grupos = np.array([lap.driver for lap in usadas])
+    modelo = sm.OLS(y, x).fit(cov_type="cluster", cov_kwds={"groups": grupos})
+    idx = {n: i for i, n in enumerate(names)}
+    i = idx["edad"]
+    col = x[:, i]
+    total = float(np.sum((col - col.mean()) ** 2))
+    otras = np.delete(x, i, axis=1)
+    resid = col - otras @ np.linalg.lstsq(otras, col, rcond=None)[0]
+    return CommonFit(
+        n_laps=len(usadas),
+        n_drivers=len(drivers),
+        estimable=True,
+        slope_s_per_lap=float(modelo.params[i]),
+        std_error=float(modelo.bse[i]),
+        lap_coef_s=float(modelo.params[idx["vuelta"]]),
+        independent_variation=float(np.sum(resid**2) / total) if total > 0 else None,
+    )
+
+
 def summarize_by_compound(
     fits: Sequence[RaceFit], reps: int = REPS, seed: int = SEED, ci: float = CI
 ) -> dict[str, dict[str, float | int | None]]:
