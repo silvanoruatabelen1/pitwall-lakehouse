@@ -1009,3 +1009,54 @@ La tabla cruzada de ventana contra entrada da **exactamente lo mismo** que la co
 valor conocido desde que entró 2026), `DQ-04_compound_conocido` (3), `DQ-05_rango_de_vueltas_no_vacio`
 (31), `DQ-05_stints_sin_solapamiento` (1) y 2 filas de `race_control` en cuarentena por DQ-02.
 Ninguna tiene que ver con las columnas nuevas.
+
+---
+
+# Criterios del bloque 3 (P4 y P5)
+
+Escritos el 31/12/2026, **después de haber visto P1 y P2 completos** y **antes de calcular ningún
+resultado de P4 ni de P5**. No son ciegos: la pendiente común de P5-R1 existe *porque* P2 mostró que
+las tres pendientes por compuesto se pisan, y la regla del instante de entrada (P4-2b) viene del
+bloque 1. Lo que sí se fija acá es todo lo que podría acomodarse al resultado: umbrales, mínimos,
+estadísticos y reglas de decisión. El resultado se informa **aunque no los cumpla**.
+
+## P5-R · Tasa de desgaste
+
+| # | Criterio |
+|---|---|
+| **P5-R1** | **Variante posterior al resultado de P2.** Se vuelve a estimar **cada carrera seca de 2024-2025** con el modelo de P2 (efecto fijo de piloto, número de vuelta, nivel propio de cada compuesto, filtro del 107 %, errores agrupados por piloto, los mismos mínimos de P2-1) pero con **una sola pendiente de edad, común a los compuestos**. Cada compuesto conserva su nivel (constante); **no se promedian las tres pendientes de P2**. En todo informe se rotula «variante posterior al resultado de P2». |
+| **P5-R2** | **¿Cuánto de la dispersión entre carreras es real?** Con las pendientes `b_i` y sus errores estándar `se_i`: `τ² = máx(0, var(b) − media(se²))` (método de momentos). Se informa `var(b)`, `media(se²)`, `τ`, y la **fracción real `τ²/var(b)`**, con intervalo del 95 % remuestreando carreras (2 000 repeticiones, `SEED = 20260730`). No tiene umbral: describe. **Sólo con esto no se dice que «el circuito manda»**: hay una carrera por circuito y año, así que `τ²` mezcla circuito, año, clima y estrategia. |
+| **P5-R3** | **Replicabilidad 2024 contra 2025**, sobre los circuitos con **ambas carreras secas y estimadas**. **Replica** si la mediana de las diferencias absolutas entre años es **≤ 0,02 s/vuelta** **y** el Spearman entre las pendientes de 2024 y 2025 es **≥ 0,6**. **Los dos umbrales son nuestros**, no salen de ninguna fuente. Se informan los dos con intervalo del 95 % remuestreando **circuitos**, y al lado el **ruido esperable**: la mediana de `√(se₂₀₂₄² + se₂₀₂₅²)`, para que se vea si 0,02 siquiera es alcanzable. Con **menos de 8 circuitos** el veredicto es «no se puede decir» y se trata como que **no replica**. |
+| **P5-R4** | **Qué tasa usa P5.** Si **replica**: la **tasa por circuito** = media de las pendientes de sus carreras secas, con error `√(Σse²)/n` (no incluye variación entre años: límite declarado); un circuito con una sola carrera seca usa esa carrera. Si **no replica**: la **tasa general** = media de las pendientes de todas las carreras, con la **desviación entre carreras** `sd(b)` como incertidumbre (el valor que tendría una carrera cualquiera, no el error de la media). La tasa se muestrea como normal, **sin truncar en cero**: una tasa negativa debe empujar a «no conviene», no esconderse. |
+
+## P4 · Ahorro bajo neutralización (reemplaza el detalle de P4-1b, P4-8 y P4-9; siguen P4-2b, P4-3, P4-5b, P4-6)
+
+| # | Criterio |
+|---|---|
+| **P4-A** | **Pérdida bajo neutralización.** Población: paradas de 2024-2025 válidas, en carrera seca, sin bandera roja en la ventana, con régimen **por instante de entrada** (`neutralization_at_entry` = `SAFETY_CAR` o `VIRTUAL_SAFETY_CAR`). Para cada parada en la vuelta `L`: **suma de la vuelta de entrada y la de salida** (`L` y `L+1`) del que paró **menos la mediana de esas mismas dos vueltas** (mismo número de vuelta) de los pilotos de la misma carrera que **no pararon en `L` ni en `L+1`**, con duración conocida en las dos. **Mínimo 3 referencias**; si no, la parada no se usa y se cuenta. *Aclaración de lectura:* el pedido decía «quienes no pararon en esa carrera»; tomado al pie de la letra dejaría sin referencia a casi toda la parrilla, porque casi todos paran alguna vez. Se usa «no pararon **en esas dos vueltas**», que es lo que ya contó `p1.md` §7 (112 y 39). |
+| **P4-B** | **Ahorro = pérdida en verde de P1 del mismo circuito − pérdida bajo neutralización.** La pérdida en verde es la **mediana agrupada de 2024-2025** de la muestra principal del circuito (la definición de Imola), salvo **Singapore y Zandvoort, que van por año** de la carrera. Se exige que esa cifra de P1 tenga **10 o más paradas**; si no, la carrera sale del ahorro y se cuenta. **Sin plan B con la mediana global.** |
+| **P4-C** | **Resumen primero por carrera, después entre carreras.** Por carrera: mediana del ahorro de sus paradas usables (con una sola parada alcanza). Entre carreras: **mediana de los ahorros por carrera**, con intervalo del 95 % remuestreando **carreras** (2 000 repeticiones, `SEED = 20260730`). En cada repetición también se **vuelve a sortear la cifra de P1** de cada circuito remuestreando sus paradas, así el intervalo arrastra la incertidumbre de P1. Se informa la media como segunda cifra. **Auto de seguridad y virtual, siempre separados.** Sensibilidades publicadas: **sin Lusail**, y **sólo carreras con 3 o más paradas usables**. |
+| **P4-D** | **P4-3 completo sobre la muestra que efectivamente entra al ahorro** (después de las 3 referencias y de la cifra de P1): **30 paradas, 5 períodos y 3 carreras** por régimen. Un período es la fila de `race_control_periods` que contiene el instante de entrada. **Si un régimen no cumple los tres, no se publica como conclusión**: se muestra como descriptivo con esa etiqueta y **P5 no lo usa**. |
+| **P4-E** | **2026, aparte**, mismo método, con la pérdida en verde de P1 **de 2026** del mismo circuito (10 o más paradas, si no la carrera sale) porque es otro reglamento. **Se excluyen las carreras con arranque o relanzamiento detrás del auto de seguridad**: las que tengan en `race_control` `DELAYED START`, `SAFETY CAR LIGHTS ON`, `FORMATION LAP(S) BEHIND SAFETY CAR` o `EXTRA FORMATION LAP` (lista de `paso0.md` §C-6). Se listan. |
+| **P4-F** | **Se declara, antes de ver la cifra:** (1) quedan fuera los períodos donde **paró casi toda la parrilla**, porque no hay 3 referencias (Lusail, Montreal); se informa cuántas paradas y qué carreras; (2) **quienes no pararon no son un grupo elegido al azar**: eligieron quedarse afuera, quizás por posición, por estado del neumático o por estrategia, y si eso se relaciona con el ritmo bajo neutralización, el ahorro sale sesgado en una dirección que no se puede medir; (3) los números de vuelta de pilotos distintos no son exactamente el mismo instante; (4) la pérdida en verde de P1 se mide contra el **ritmo propio del piloto** y la pérdida neutralizada contra **otros pilotos**: son dos referencias distintas y el ahorro es una resta de las dos. |
+
+## P5 · Cuándo conviene una parada extra
+
+**Regla.** Con tasa `r` (s por vuelta de edad), edad actual de la goma `a`, vueltas restantes `N` y
+pérdida de parar `L`: **una parada extra conviene si `r · a · N > L`.**
+
+**Por qué el coeficiente de vuelta se cancela.** Seguir cuesta `Σ_{k=1..N} [base + c·(v+k) + r·(a+k)]`;
+parar cuesta `L + Σ [base + c·(v+k) + r·k]` (goma nueva del mismo compuesto, edad `k`). La
+diferencia es `r·Σ(a+k) − r·Σk = r·a·N`. El término `c·(v+k)` depende de **la vuelta de la
+carrera**, no de la goma, y es idéntico en las dos opciones: se va. Lo mismo el nivel del compuesto.
+Se verifica con un test numérico (P5-1).
+
+| # | Criterio |
+|---|---|
+| **P5-1** | La cuenta se **verifica con un test**: se simulan las dos opciones lap por lap con un `c` cualquiera y la diferencia tiene que dar `r·a·N` para varios `c`. |
+| **P5-2** | **Supuestos declarados:** desgaste **lineal** en la edad; la goma nueva es **del mismo compuesto**; **sin tráfico ni posición en pista** (salir de boxes detrás de otros cuesta más); `L` es constante; la parada extra es la única diferencia entre las dos opciones. |
+| **P5-3** | **Reglamento, verificado en los PDF de la FIA** (2024 Issue 4 y 2025 Issue 1, art. 30.5, `l)` en la numeración de 2024 con cambios marcados y `m)` en la de 2025): **salvo que haya usado intermedios o lluvia, todo piloto debe usar al menos dos especificaciones distintas de neumático seco en la carrera**, una de ellas de las obligatorias de carrera; si no, descalificación. **Excepción:** si la carrera se suspende y no se reanuda, no se descalifica y se suman 30 s. **El texto de 2025 que leí es de julio de 2024 y no trae la regla de tres juegos de Monaco 2025**: eso sólo lo sé por prensa. Consecuencia: **la parada obligatoria no se evalúa con esta cuenta**; sólo se informa **cuánto se ahorra haciéndola bajo neutralización** (el ahorro de P4). La regla `r·a·N > L` se aplica **sólo a quien ya cumplió** con los dos compuestos. Monaco 2025 queda fuera del contraste. |
+| **P5-4** | **Propagación.** 4 000 sorteos independientes de `r` (P5-R4), de la pérdida en verde `L_v` (remuestreo de P1) y del ahorro `s` (los de P4-C). Bajo neutralización `L = L_v − s`. Diferencia `d = r·a·N − L`. Veredicto: **«conviene»** si el percentil 2,5 de `d` es > 0, **«no conviene»** si el 97,5 es < 0, **«no se puede decidir»** si el intervalo del 95 % cruza el cero. |
+| **P5-5** | **No se extrapola.** Sólo se evalúan los casos con `a + N` ≤ el **percentil 95 de las edades de goma observadas** (vueltas limpias secas de 2024-2025): las de **ese circuito** en modo por circuito, las de **todos** en modo general. Fuera de eso: «fuera de rango», que no se cuenta como decidido ni como indeciso. |
+| **P5-6** | **Salida.** Para edades de goma **10, 20 y 30**: la **vuelta de equilibrio `N* = L/(r·a)`** con intervalo, y el menor `N` que da «conviene» y el mayor que da «no conviene», **en verde y bajo cada régimen publicado**. Por circuito **sólo si la tasa replica**. **Porcentaje de «no se puede decidir»** sobre la grilla `a ∈ {10, 20, 30}`, `N ∈ 1..60`, sólo casos en rango, por régimen. |
+| **P5-7** | **Contraste descriptivo** en las neutralizaciones de 2024-2025 (auto de seguridad y virtual, carreras secas, sin roja; Monaco 2025 fuera). Pilotos en pista al inicio del período que **ya habían usado dos compuestos secos distintos** (contando la goma puesta). `a` = edad de la goma al inicio del período, `N` = vueltas que faltan. Se cruza el veredicto de la regla con **si el piloto paró durante el período**. **Que coincidan no prueba que la regla sea correcta, ni que no coincidan que sea incorrecta**: la regla ignora tráfico, posición y lo que sabía el equipo. |
